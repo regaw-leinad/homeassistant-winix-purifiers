@@ -81,7 +81,10 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             async with self._lock:
                 connected = await data.client.is_connected()
                 if connected:
-                    data.status = await data.client.get_status()
+                    attrs = await data.client.get_raw_attributes()
+                    data.status = data.client.parse_status(attrs)
+                    if not data.capabilities.available_attributes:
+                        data.capabilities.available_attributes = set(attrs)
         except RateLimitError as err:
             raise UpdateFailed(
                 f"rate limited by Winix: {err}", retry_after=RATE_LIMIT_RETRY_SECONDS

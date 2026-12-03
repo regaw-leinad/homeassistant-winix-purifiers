@@ -22,6 +22,7 @@ from .const import (
     MOBILE_MODEL,
     MOBILE_OS_TYPE,
     MOBILE_OS_VERSION,
+    REQUEST_TIMEOUT_SECONDS,
     TOKEN_EXPIRY_BUFFER_SECONDS,
     URL_CHECK_ACCESS_TOKEN,
     URL_GET_DEVICE_INFO_LIST,
@@ -32,11 +33,17 @@ from .const import (
 )
 from .crypto import decrypt, encrypt
 from .device import WinixDevice
-from .exceptions import WinixApiError
+from .exceptions import MobileSessionInvalidError, UpstreamUnavailableError, WinixApiError
 
 _COGNITO_LOGINS_PROVIDER = f"cognito-idp.{COGNITO_REGION}.amazonaws.com/{COGNITO_USER_POOL_ID}"
 
 _LOGGER = logging.getLogger(__name__)
+
+_TIMEOUT = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_SECONDS)
+
+# Sent with HTTP 400 when another login took over the session ("MULTI LOGIN",
+# "The user is not valid"). A fresh login reclaims it.
+_SESSION_INVALID_CODES = {"400", "900"}
 
 
 class WinixAccount:
@@ -279,19 +286,40 @@ class WinixAccount:
         """Send an encrypted POST to the Winix mobile API."""
         encrypted = encrypt(payload)
 
-        async with self._session.post(
-            url,
-            data=encrypted,
-            headers={
-                "Content-Type": "application/octet-stream",
-                "Accept": "application/octet-stream",
-            },
-        ) as resp:
-            if resp.status != 200:
-                raise WinixApiError(f"Mobile API error: {url} returned {resp.status}")
-            data = await resp.read()
+        try:
+            async with self._session.post(
+                url,
+                data=encrypted,
+                headers={
+                    "Content-Type": "application/octet-stream",
+                    "Accept": "application/octet-stream",
+                },
+                timeout=_TIMEOUT,
+            ) as resp:
+                status = resp.status
+                data = await resp.read()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise UpstreamUnavailableError(f"{url}: {type(err).__name__}: {err}") from err
 
-        response = decrypt(data)
+        if status >= 500:
+            raise UpstreamUnavailableError(f"Mobile API error: {url} returned {status}")
+
+        response = _decrypt_or_none(data)
+        if status != 200:
+            code = str((response or {}).get("resultCode", ""))
+            message = (response or {}).get("resultMessage", "")
+            error = (
+                MobileSessionInvalidError
+                if status == 400 and code in _SESSION_INVALID_CODES
+                else WinixApiError
+            )
+            raise error(
+                f"Mobile API error: {url} returned {status} (resultCode={code}): {message}",
+                result_code=code,
+                result_message=message,
+            )
+        if response is None:
+            raise UpstreamUnavailableError(f"Mobile API error: {url} returned an unreadable body")
 
         # Check for API-level errors
         result_code = str(response.get("resultCode", ""))
@@ -318,3 +346,12 @@ class WinixAccount:
         p1 = binascii.crc32(UUID_PREFIX + user_id_bytes) & 0xFFFFFFFF
         p2 = binascii.crc32(UUID_SUFFIX + user_id_bytes) & 0xFFFFFFFF
         return f"{p1:08x}{p2:08x}"
+
+
+def _decrypt_or_none(data: bytes) -> dict[str, Any] | None:
+    """Decrypt a mobile API body; error bodies aren't always encrypted."""
+    try:
+        response = decrypt(data)
+    except ValueError:
+        return None
+    return response if isinstance(response, dict) else None

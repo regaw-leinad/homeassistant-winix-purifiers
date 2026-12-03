@@ -13,6 +13,10 @@ class RefreshTokenExpiredError(WinixAuthError):
     """Refresh token has expired, re-login required."""
 
 
+class InvalidCredentialsError(WinixAuthError):
+    """Winix rejected the username or password."""
+
+
 class WinixApiError(WinixError):
     """API call returned an error response."""
 
@@ -37,3 +41,7 @@ class UpstreamUnavailableError(WinixApiError):
 
 class NoDataError(WinixApiError):
     """Winix answered "no data" for the device."""
+
+
+class MobileSessionInvalidError(WinixApiError):
+    """Winix dropped the mobile session, e.g. the account logged in elsewhere."""

@@ -14,7 +14,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 
-from .api import WinixAuth, WinixAuthError
+from .api import InvalidCredentialsError, WinixAuth, WinixAuthError
 from .const import (
     CONF_FILTER_REPLACEMENT_THRESHOLD,
     CONF_SCAN_INTERVAL,
@@ -79,9 +79,13 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
 
         try:
             auth = await self.hass.async_add_executor_job(WinixAuth.login, username, password)
-        except WinixAuthError as err:
+        except InvalidCredentialsError as err:
             LOGGER.error("config_flow:async_step_user() auth error: %s", err)
             errors["base"] = "invalid_auth"
+            return self.async_show_form(step_id="user", data_schema=AUTH_SCHEMA, errors=errors)
+        except WinixAuthError as err:
+            LOGGER.error("config_flow:async_step_user() could not reach Winix: %s", err)
+            errors["base"] = "cannot_connect"
             return self.async_show_form(step_id="user", data_schema=AUTH_SCHEMA, errors=errors)
         except Exception as err:
             LOGGER.exception("config_flow:async_step_user() unexpected error: %s", err)
@@ -124,8 +128,16 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
             auth = await self.hass.async_add_executor_job(
                 WinixAuth.login, self._reauth_username, password
             )
-        except WinixAuthError:
+        except InvalidCredentialsError:
             errors["base"] = "invalid_auth"
+            return self.async_show_form(
+                step_id="reauth_confirm",
+                data_schema=REAUTH_SCHEMA,
+                errors=errors,
+            )
+        except WinixAuthError as err:
+            LOGGER.error("config_flow:reauth_confirm() could not reach Winix: %s", err)
+            errors["base"] = "cannot_connect"
             return self.async_show_form(
                 step_id="reauth_confirm",
                 data_schema=REAUTH_SCHEMA,

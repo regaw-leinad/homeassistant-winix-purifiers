@@ -94,8 +94,6 @@ class WinixDevice:
     device_loc_code: str = ""
     filter_replace_date: str = ""
     filter_alarm_month: str | None = None
-    # Raw attributes from first status poll, used for capability detection
-    raw_attributes: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

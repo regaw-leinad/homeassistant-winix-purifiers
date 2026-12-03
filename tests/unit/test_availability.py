@@ -92,14 +92,13 @@ async def test_offline_device_is_unavailable_and_status_is_never_fetched(
     fake_winix.devices[OFFICE].connected = False
 
     await setup_integration(hass, config_entry)
-    status_at_setup = fake_winix.count(OFFICE, "status")
     for _ in range(5):
         await advance(hass, freezer, POLL)
 
     assert hass.states.get(office_fan(hass)).state == STATE_UNAVAILABLE
     assert hass.states.get(living_fan(hass)).state == STATE_ON
     assert fake_winix.count(OFFICE, "connection") == 6
-    assert fake_winix.count(OFFICE, "status") == status_at_setup
+    assert fake_winix.count(OFFICE, "status") == 0
     assert logged(caplog, "Office is not connected to Winix") == 1
 
 
