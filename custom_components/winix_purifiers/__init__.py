@@ -100,8 +100,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
         scan_interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        coordinator = WinixDeviceCoordinator(hass, device_data, scan_interval)
-        await coordinator.async_config_entry_first_refresh()
+        coordinator = WinixDeviceCoordinator(hass, entry, device_data, scan_interval)
+        # Not first_refresh: one device's Winix hiccup shouldn't hold back setup of the others.
+        await coordinator.async_refresh()
         coordinators[device.device_id] = coordinator
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinators

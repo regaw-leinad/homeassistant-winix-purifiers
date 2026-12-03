@@ -53,6 +53,7 @@ async def async_get_config_entry_diagnostics(
                 "ambient_light": device_data.status.ambient_light,
                 "pm25": device_data.status.pm25,
             },
+            "connected": device_data.connected,
             "consecutive_failures": device_data.consecutive_failures,
             "has_received_data": device_data.has_received_data,
         }

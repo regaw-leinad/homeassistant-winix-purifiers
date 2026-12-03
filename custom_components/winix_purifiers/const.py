@@ -25,7 +25,7 @@ PRESET_MODES = [PRESET_AUTO, PRESET_SLEEP]
 
 # Reachability
 UNREACHABLE_THRESHOLD = 3
-MAX_BACKOFF_SECONDS = 300  # 5 minutes
+RATE_LIMIT_RETRY_SECONDS = 60
 
 # Command timing
 COMMAND_DELAY_SECONDS = 1.5  # Delay between mode and airflow commands

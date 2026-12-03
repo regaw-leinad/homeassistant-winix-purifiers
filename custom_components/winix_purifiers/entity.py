@@ -38,4 +38,8 @@ class WinixEntity(CoordinatorEntity["WinixDeviceCoordinator"]):
     @property
     def available(self) -> bool:
         data = self.device_data
-        return data.has_received_data and data.consecutive_failures < UNREACHABLE_THRESHOLD
+        return (
+            data.has_received_data
+            and bool(data.connected)
+            and data.consecutive_failures < UNREACHABLE_THRESHOLD
+        )

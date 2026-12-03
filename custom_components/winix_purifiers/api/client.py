@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import logging
+from enum import StrEnum
+from typing import Any
 
 import aiohttp
 
-from .const import URL_DEVICE_CONTROL, URL_DEVICE_STATUS
+from .const import (
+    REQUEST_TIMEOUT_SECONDS,
+    URL_DEVICE_CONNECTION,
+    URL_DEVICE_CONTROL,
+    URL_DEVICE_STATUS,
+)
 from .device import (
     Airflow,
     AirQuality,
@@ -16,9 +23,11 @@ from .device import (
     Plasmawave,
     Power,
 )
-from .exceptions import WinixApiError
+from .exceptions import NoDataError, RateLimitError, UpstreamUnavailableError, WinixApiError
 
 _LOGGER = logging.getLogger(__name__)
+
+_TIMEOUT = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_SECONDS)
 
 # Known air quality enum values
 _AIR_QUALITY_VALUES = {
@@ -48,16 +57,22 @@ class WinixDeviceClient:
     def device_id(self) -> str:
         return self._device_id
 
+    async def is_connected(self) -> bool:
+        """Whether the device is currently online with Winix."""
+        data = await self._get(URL_DEVICE_CONNECTION.format(device_id=self._device_id))
+        body = data.get("body")
+        return isinstance(body, dict) and body.get("connYn") == "Y"
+
     async def get_status(self) -> DeviceStatus:
         """Fetch the current device status."""
-        attrs = await self._get_status_attributes()
+        attrs = await self.get_raw_attributes()
 
         return DeviceStatus(
-            power=Power(attrs.get(Attribute.POWER, Power.OFF)),
-            mode=Mode(attrs.get(Attribute.MODE, Mode.AUTO)),
-            airflow=Airflow(attrs.get(Attribute.AIRFLOW, Airflow.LOW)),
+            power=_enum(Power, attrs.get(Attribute.POWER), Power.OFF),
+            mode=_enum(Mode, attrs.get(Attribute.MODE), Mode.AUTO),
+            airflow=_enum(Airflow, attrs.get(Attribute.AIRFLOW), Airflow.LOW),
             air_quality=self._parse_air_quality(attrs),
-            plasmawave=Plasmawave(attrs.get(Attribute.PLASMAWAVE, Plasmawave.OFF)),
+            plasmawave=_enum(Plasmawave, attrs.get(Attribute.PLASMAWAVE), Plasmawave.OFF),
             filter_hours=self._parse_int(attrs.get(Attribute.FILTER_HOURS), 0),
             air_qvalue=self._parse_int_optional(attrs.get(Attribute.AIR_QVALUE)),
             ambient_light=self._parse_int_optional(attrs.get(Attribute.AMBIENT_LIGHT)),
@@ -72,8 +87,24 @@ class WinixDeviceClient:
         )
 
     async def get_raw_attributes(self) -> dict[str, str]:
-        """Fetch raw attributes dict (for capability detection on first poll)."""
-        return await self._get_status_attributes()
+        """Fetch the raw status attributes."""
+        data = await self._get(URL_DEVICE_STATUS.format(device_id=self._device_id))
+        result_message = data["headers"]["resultMessage"]
+
+        if "no data" in result_message.lower():
+            raise NoDataError("no data", result_message=result_message)
+        if _is_error(result_message):
+            raise WinixApiError(
+                f"Device status error: {result_message}",
+                result_message=result_message,
+            )
+
+        body = data.get("body")
+        rows = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            raise NoDataError("empty status body")
+
+        return rows[0].get("attributes") or {}
 
     async def set_power(self, value: Power) -> None:
         """Set device power state."""
@@ -120,27 +151,6 @@ class WinixDeviceClient:
         _LOGGER.debug("client:set_uv(%s) device=%s", value, self._device_id)
         await self._set_attribute(Attribute.UV, value)
 
-    async def _get_status_attributes(self) -> dict[str, str]:
-        """Fetch raw status attributes from the device API."""
-        url = URL_DEVICE_STATUS.format(device_id=self._device_id)
-
-        async with self._session.get(url) as resp:
-            if resp.status != 200:
-                raise WinixApiError(f"Device status error: HTTP {resp.status}")
-            data = await resp.json()
-
-        result_message = data.get("headers", {}).get("resultMessage", "")
-        body = data.get("body", {})
-        body_data = body.get("data", [])
-
-        if not body_data or _is_error(result_message):
-            raise WinixApiError(
-                f"Device status error: {result_message}",
-                result_message=result_message,
-            )
-
-        return body_data[0].get("attributes", {})
-
     async def _set_attribute(self, attribute: str, value: str) -> None:
         """Send a control command to the device."""
         url = URL_DEVICE_CONTROL.format(
@@ -149,18 +159,35 @@ class WinixDeviceClient:
             attribute=attribute,
             value=value,
         )
+        data = await self._get(url)
 
-        async with self._session.get(url) as resp:
-            if resp.status != 200:
-                raise WinixApiError(f"Device control error: HTTP {resp.status}")
-            data = await resp.json()
-
-        result_message = data.get("headers", {}).get("resultMessage", "")
+        result_message = data["headers"]["resultMessage"]
         if _is_error(result_message):
             raise WinixApiError(
                 f"Device control error: {result_message}",
                 result_message=result_message,
             )
+
+    async def _get(self, url: str) -> dict[str, Any]:
+        """GET a Winix IoT endpoint, raising a typed error for each failure kind."""
+        try:
+            async with self._session.get(url, timeout=_TIMEOUT) as resp:
+                if resp.status in (403, 429):
+                    raise RateLimitError(f"HTTP {resp.status}")
+                if resp.status >= 500:
+                    raise UpstreamUnavailableError(f"HTTP {resp.status}")
+                if resp.status != 200:
+                    raise WinixApiError(f"HTTP {resp.status}")
+                data = await resp.json(content_type=None)
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise UpstreamUnavailableError(f"{type(err).__name__}: {err}") from err
+        except ValueError as err:
+            raise UpstreamUnavailableError("malformed response (invalid JSON)") from err
+
+        headers = data.get("headers") if isinstance(data, dict) else None
+        if not isinstance(headers, dict) or not isinstance(headers.get("resultMessage"), str):
+            raise UpstreamUnavailableError("malformed response (missing headers.resultMessage)")
+        return data
 
     @staticmethod
     def _parse_air_quality(attrs: dict[str, str]) -> AirQuality:
@@ -202,6 +229,16 @@ class WinixDeviceClient:
             return int(value)
         except (ValueError, TypeError):
             return None
+
+
+def _enum[E: StrEnum](cls: type[E], raw: str | None, default: E) -> E:
+    """Parse an enum value, falling back on codes this integration doesn't know yet."""
+    try:
+        return cls(raw)
+    except ValueError:
+        if raw is not None:
+            _LOGGER.debug("client: unknown %s value %r, using %s", cls.__name__, raw, default)
+        return default
 
 
 def _is_error(result_message: str) -> bool:

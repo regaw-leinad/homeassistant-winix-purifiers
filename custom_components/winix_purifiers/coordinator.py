@@ -9,16 +9,20 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
     DeviceStatus,
     ModelCapabilities,
+    NoDataError,
+    RateLimitError,
+    UpstreamUnavailableError,
+    WinixApiError,
     WinixDevice,
     WinixDeviceClient,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, UNREACHABLE_THRESHOLD
+from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, RATE_LIMIT_RETRY_SECONDS, UNREACHABLE_THRESHOLD
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +35,7 @@ class WinixDeviceData:
     status: DeviceStatus
     capabilities: ModelCapabilities
     client: WinixDeviceClient
+    connected: bool | None = None
     consecutive_failures: int = 0
     has_received_data: bool = False
 
@@ -43,6 +48,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
     def __init__(
         self,
         hass: HomeAssistant,
+        entry: ConfigEntry,
         device_data: WinixDeviceData,
         scan_interval: int = DEFAULT_SCAN_INTERVAL,
     ) -> None:
@@ -50,10 +56,13 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=f"{DOMAIN}_{name}",
             update_interval=timedelta(seconds=scan_interval),
         )
         self._device_data = device_data
+        # Set before the first poll so entities can be built even if that poll fails.
+        self.data = device_data
 
     @property
     def device_id(self) -> str:
@@ -62,25 +71,48 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
     async def _async_update_data(self) -> WinixDeviceData:
         """Poll this device for current status."""
         data = self._device_data
-        name = data.info.device_alias
 
         try:
-            data.status = await data.client.get_status()
-            data.has_received_data = True
-            data.consecutive_failures = 0
-            _LOGGER.debug("coordinator:poll(%s) success", name)
-        except Exception as err:
+            connected = await data.client.is_connected()
+            if connected:
+                data.status = await data.client.get_status()
+        except RateLimitError as err:
+            raise UpdateFailed(
+                f"rate limited by Winix: {err}", retry_after=RATE_LIMIT_RETRY_SECONDS
+            ) from err
+        except (UpstreamUnavailableError, NoDataError) as err:
+            # Winix-side hiccup: keep last-known state and stay available.
+            raise UpdateFailed(f"Winix unavailable: {type(err).__name__}: {err}") from err
+        except WinixApiError as err:
             data.consecutive_failures += 1
-            if data.consecutive_failures == 1:
-                _LOGGER.debug("coordinator:poll(%s) device unavailable: %s", name, err)
-            elif data.consecutive_failures == UNREACHABLE_THRESHOLD:
-                _LOGGER.debug(
-                    "coordinator:poll(%s) marking as unreachable after %d failures",
-                    name,
-                    data.consecutive_failures,
-                )
+            raise UpdateFailed(str(err)) from err
+        except Exception:
+            data.consecutive_failures += 1
+            raise
 
+        data.consecutive_failures = 0
+        self._set_connected(connected)
+        if connected:
+            data.has_received_data = True
         return data
+
+    @callback
+    def _async_refresh_finished(self) -> None:
+        # HA skips listeners on repeat failures, but availability flips at the threshold.
+        if self._device_data.consecutive_failures == UNREACHABLE_THRESHOLD:
+            self.async_update_listeners()
+
+    def _set_connected(self, connected: bool) -> None:
+        data = self._device_data
+        if connected == data.connected:
+            return
+        if not connected:
+            _LOGGER.warning(
+                "%s is not connected to Winix (unplugged or offline)", data.info.device_alias
+            )
+        elif data.connected is False:
+            _LOGGER.info("%s reconnected to Winix", data.info.device_alias)
+        data.connected = connected
 
     async def async_send_command(
         self,
