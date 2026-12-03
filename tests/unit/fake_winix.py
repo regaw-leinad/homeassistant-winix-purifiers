@@ -40,6 +40,7 @@ class FakeWinix:
     def __init__(self, aioclient_mock: AiohttpClientMocker) -> None:
         self.devices: dict[str, FakeDevice] = {}
         self.requests: list[tuple[str, str]] = []
+        self.writes: list[tuple[str, str, str]] = []
         aioclient_mock.get(_URL, side_effect=self._handle)
 
     def add_device(self, device_id: str, attributes: dict[str, str]) -> FakeDevice:
@@ -48,7 +49,10 @@ class FakeWinix:
         return device
 
     def fail(self, device_id: str, endpoint: str, *failures: Failure) -> None:
-        """Answer the next calls to endpoint (connection/status/control) with failures."""
+        """Answer the next calls to endpoint with failures.
+
+        endpoint is connection, status, control, or control:<attribute> for one attribute.
+        """
         self.devices[device_id].failures.setdefault(endpoint, []).extend(failures)
 
     def fail_until_healed(self, device_id: str, endpoint: str, failure: Failure) -> None:
@@ -67,18 +71,24 @@ class FakeWinix:
         device = self.devices[match["device"]]
         self.requests.append((device.device_id, endpoint))
 
-        queued = device.failures.get(endpoint)
-        failure = queued.pop(0) if queued else device.sticky_failures.get(endpoint)
-        if failure is not None:
-            return _failure_response(method, url, failure)
+        keys = [f"control:{match['attr']}", endpoint] if endpoint == "control" else [endpoint]
+        for key in keys:
+            queued = device.failures.get(key)
+            failure = queued.pop(0) if queued else device.sticky_failures.get(key)
+            if failure is not None:
+                return _failure_response(method, url, failure)
 
         if endpoint == "connection":
             return _json(method, url, _connection_body(device))
         if endpoint == "status":
             return _json(method, url, _status_body(device))
 
+        self.writes.append((device.device_id, match["attr"], match["value"]))
         if device.connected:
             device.attributes[match["attr"]] = match["value"]
+            # Real devices drop out of Auto when airflow is written directly.
+            if match["attr"] == "A04" and device.attributes.get("A03") == "01":
+                device.attributes["A03"] = "02"
         return _json(method, url, _envelope("S100", ""))
 
 

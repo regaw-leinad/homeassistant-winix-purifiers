@@ -247,7 +247,8 @@ async def test_control_response_without_result_is_an_error(
     hass: HomeAssistant, fake_winix: FakeWinix
 ) -> None:
     client = WinixDeviceClient(async_get_clientsession(hass), LIVING, IDENTITY_ID)
-    fake_winix.fail(LIVING, "control", {"statusCode": 200, "body": {}})
+    malformed = {"statusCode": 200, "body": {}}
+    fake_winix.fail(LIVING, "control", malformed, malformed)
 
     with pytest.raises(UpstreamUnavailableError):
         await client.set_power(Power.OFF)

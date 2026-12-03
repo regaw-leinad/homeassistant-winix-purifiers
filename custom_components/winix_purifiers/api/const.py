@@ -43,6 +43,7 @@ UUID_SUFFIX = b"HGF"
 
 # Winix can hang instead of failing; keep a stuck call from stalling a poll or service call.
 REQUEST_TIMEOUT_SECONDS = 15
+CONTROL_RETRY_DELAY_SECONDS = 1
 
 # Token management
 TOKEN_EXPIRY_BUFFER_SECONDS = 600  # 10 minutes
