@@ -15,7 +15,10 @@ from .device import (
     WinixDevice,
 )
 from .exceptions import (
+    NoDataError,
+    RateLimitError,
     RefreshTokenExpiredError,
+    UpstreamUnavailableError,
     WinixApiError,
     WinixAuthError,
     WinixError,
@@ -28,9 +31,12 @@ __all__ = [
     "DeviceStatus",
     "Mode",
     "ModelCapabilities",
+    "NoDataError",
     "Plasmawave",
     "Power",
+    "RateLimitError",
     "RefreshTokenExpiredError",
+    "UpstreamUnavailableError",
     "WinixAccount",
     "WinixApiError",
     "WinixAuth",

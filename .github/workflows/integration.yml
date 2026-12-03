@@ -20,7 +20,8 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev]"
       - name: Run integration tests
-        run: pytest tests/integration/ -v --run-integration
+        # The HA test plugin blocks sockets; these tests talk to the real Winix API.
+        run: pytest -p no:pytest_homeassistant tests/integration/ -v --run-integration
         env:
           WINIX_USERNAME: ${{ secrets.WINIX_USERNAME }}
           WINIX_PASSWORD: ${{ secrets.WINIX_PASSWORD }}

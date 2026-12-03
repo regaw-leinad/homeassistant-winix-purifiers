@@ -31,6 +31,7 @@ URL_GET_DEVICE_INFO_LIST = "https://us.mobile.winix-iot.com/getDeviceInfoList"
 # Device IoT API endpoints (unencrypted, unauthenticated).
 # Control URL requires the user's Cognito identityId as of v1.5.7 (replaces hardcoded A211 segment).
 URL_DEVICE_STATUS = "https://us.api.winix-iot.com/common/event/sttus/devices/{device_id}"
+URL_DEVICE_CONNECTION = "https://us.api.winix-iot.com/common/event/connsttus/devices/{device_id}"
 URL_DEVICE_CONTROL = (
     "https://us.api.winix-iot.com/common/control/devices/{device_id}"
     "/{identity_id}/{attribute}:{value}"
@@ -39,6 +40,9 @@ URL_DEVICE_CONTROL = (
 # UUID generation prefix for CRC32
 UUID_PREFIX = b"github.com/regaw-leinad/winix-purifiers"
 UUID_SUFFIX = b"HGF"
+
+# Winix can hang instead of failing; keep a stuck call from stalling a poll or service call.
+REQUEST_TIMEOUT_SECONDS = 15
 
 # Token management
 TOKEN_EXPIRY_BUFFER_SECONDS = 600  # 10 minutes

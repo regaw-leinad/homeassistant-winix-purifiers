@@ -137,7 +137,11 @@ To set this up:
 
 ### My devices aren't responding / showing as unavailable?
 
-This is likely a session conflict. See the [alternate account FAQ](#do-i-need-a-separate-winix-account) above. If you're already using a dedicated account, try removing and re-adding the integration to force a fresh login.
+A device shows as unavailable when Winix reports it isn't connected, usually because it's unplugged or off Wi-Fi. The log says `<name> is not connected to Winix`. Check the device in the Winix app.
+
+Brief Winix outages don't make devices unavailable. They keep their last state, and the log shows one `Error fetching` line followed by `recovered`.
+
+Otherwise it may be a session conflict. See the [alternate account FAQ](#do-i-need-a-separate-winix-account) above. If you're already using a dedicated account, try removing and re-adding the integration to force a fresh login.
 
 ### How often does the integration poll for updates?
 

@@ -25,3 +25,15 @@ class WinixApiError(WinixError):
         super().__init__(message)
         self.result_code = result_code
         self.result_message = result_message
+
+
+class RateLimitError(WinixApiError):
+    """Winix answered 403 or 429."""
+
+
+class UpstreamUnavailableError(WinixApiError):
+    """Winix could not be reached or answered with a 5xx or malformed body."""
+
+
+class NoDataError(WinixApiError):
+    """Winix answered "no data" for the device."""
