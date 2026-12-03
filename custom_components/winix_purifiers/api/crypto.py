@@ -34,4 +34,5 @@ def decrypt(data: bytes) -> dict[str, Any]:
     unpadder = PKCS7(_BLOCK_SIZE_BITS).unpadder()
     plaintext = unpadder.update(padded) + unpadder.finalize()
 
-    return json.loads(plaintext.decode("utf-8"))
+    result: dict[str, Any] = json.loads(plaintext.decode("utf-8"))
+    return result

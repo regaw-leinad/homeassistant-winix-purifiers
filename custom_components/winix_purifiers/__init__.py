@@ -10,10 +10,15 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import (
+    Airflow,
+    AirQuality,
     DeviceStatus,
     InvalidCredentialsError,
     MobileSessionInvalidError,
+    Mode,
     ModelCapabilities,
+    Plasmawave,
+    Power,
     RefreshTokenExpiredError,
     WinixAccount,
     WinixDevice,
@@ -77,11 +82,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device_data = WinixDeviceData(
             info=device,
             status=DeviceStatus(
-                power="0",
-                mode="01",
-                airflow="01",
-                air_quality="01",
-                plasmawave="0",
+                power=Power.OFF,
+                mode=Mode.AUTO,
+                airflow=Airflow.LOW,
+                air_quality=AirQuality.GOOD,
+                plasmawave=Plasmawave.OFF,
                 filter_hours=0,
             ),
             capabilities=ModelCapabilities(model_name=device.model_name),

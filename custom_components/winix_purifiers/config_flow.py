@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -28,28 +28,28 @@ from .const import (
 CONF_USER_ID = "user_id"
 CONF_REFRESH_TOKEN = "refresh_token"
 
-AUTH_SCHEMA = vol.Schema(
+AUTH_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_USERNAME): str,
-        vol.Required(CONF_PASSWORD): str,
+        probatio.Required(CONF_USERNAME): str,
+        probatio.Required(CONF_PASSWORD): str,
     }
 )
 
-REAUTH_SCHEMA = vol.Schema(
+REAUTH_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_PASSWORD): str,
+        probatio.Required(CONF_PASSWORD): str,
     }
 )
 
 
-OPTIONS_SCHEMA = vol.Schema(
+OPTIONS_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(
-            int, vol.Range(min=MIN_SCAN_INTERVAL)
+        probatio.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): probatio.All(
+            int, probatio.Range(min=MIN_SCAN_INTERVAL)
         ),
-        vol.Required(
+        probatio.Required(
             CONF_FILTER_REPLACEMENT_THRESHOLD, default=DEFAULT_FILTER_REPLACEMENT_THRESHOLD
-        ): vol.All(int, vol.Range(min=0, max=100)),
+        ): probatio.All(int, probatio.Range(min=0, max=100)),
     }
 )
 
@@ -59,7 +59,7 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    _reauth_username: str | None = None
+    _reauth_username: str = ""
 
     @staticmethod
     @callback
@@ -107,7 +107,7 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle reauth when token expires."""
-        self._reauth_username = entry_data.get(CONF_USERNAME)
+        self._reauth_username = entry_data[CONF_USERNAME]
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -118,7 +118,7 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_show_form(
                 step_id="reauth_confirm",
                 data_schema=REAUTH_SCHEMA,
-                description_placeholders={"username": self._reauth_username or ""},
+                description_placeholders={"username": self._reauth_username},
             )
 
         errors: dict[str, str] = {}

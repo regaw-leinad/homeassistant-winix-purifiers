@@ -5,6 +5,7 @@ from __future__ import annotations
 import binascii
 import logging
 import time
+from collections.abc import Callable
 from typing import Any
 
 import aiohttp
@@ -190,10 +191,11 @@ class WinixAccount:
         self._uuid = self._generate_uuid(self._auth.user_id)
         await self._establish_session()
 
-    async def _run_auth(self, fn: Any, *args: Any) -> WinixAuthResponse:
+    async def _run_auth[T](self, fn: Callable[..., T], *args: Any) -> T:
         """Run a blocking auth function via the executor if provided."""
         if self._executor_fn:
-            return await self._executor_fn(fn, *args)
+            result: T = await self._executor_fn(fn, *args)
+            return result
         return fn(*args)
 
     async def _establish_session(self) -> None:
@@ -229,10 +231,11 @@ class WinixAccount:
             region_name=COGNITO_REGION,
             config=BotoConfig(signature_version=UNSIGNED),
         )
-        return client.get_id(
+        response: dict[str, Any] = client.get_id(
             IdentityPoolId=COGNITO_IDENTITY_POOL_ID,
             Logins={_COGNITO_LOGINS_PROVIDER: id_token},
         )
+        return response
 
     async def _register_user(self) -> None:
         """Register this android UUID with the Winix backend.

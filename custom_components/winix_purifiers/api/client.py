@@ -189,7 +189,7 @@ class WinixDeviceClient:
                     raise UpstreamUnavailableError(f"HTTP {resp.status}")
                 if resp.status != 200:
                     raise WinixApiError(f"HTTP {resp.status}")
-                data = await resp.json(content_type=None)
+                data: Any = await resp.json(content_type=None)
         except (aiohttp.ClientError, TimeoutError) as err:
             raise UpstreamUnavailableError(f"{type(err).__name__}: {err}") from err
         except ValueError as err:
@@ -198,7 +198,8 @@ class WinixDeviceClient:
         headers = data.get("headers") if isinstance(data, dict) else None
         if not isinstance(headers, dict) or not isinstance(headers.get("resultMessage"), str):
             raise UpstreamUnavailableError("malformed response (missing headers.resultMessage)")
-        return data
+        result: dict[str, Any] = data
+        return result
 
     @staticmethod
     def _parse_air_quality(attrs: dict[str, str]) -> AirQuality:
@@ -244,11 +245,12 @@ class WinixDeviceClient:
 
 def _enum[E: StrEnum](cls: type[E], raw: str | None, default: E) -> E:
     """Parse an enum value, falling back on codes this integration doesn't know yet."""
+    if raw is None:
+        return default
     try:
         return cls(raw)
     except ValueError:
-        if raw is not None:
-            _LOGGER.debug("client: unknown %s value %r, using %s", cls.__name__, raw, default)
+        _LOGGER.debug("client: unknown %s value %r, using %s", cls.__name__, raw, default)
         return default
 
 
