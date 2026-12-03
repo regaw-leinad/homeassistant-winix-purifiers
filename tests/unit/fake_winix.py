@@ -1,4 +1,4 @@
-"""Fake Winix IoT API served through Home Assistant's mocked aiohttp session.
+"""Fake Winix APIs served through Home Assistant's mocked aiohttp session.
 
 Responses mirror what us.api.winix-iot.com returns for real devices.
 """
@@ -13,6 +13,8 @@ from pytest_homeassistant.test_util.aiohttp import (
     AiohttpClientMocker,
     AiohttpClientMockResponse,
 )
+
+from custom_components.winix_purifiers.api.crypto import encrypt
 
 _URL = re.compile(r"^https://us\.api\.winix-iot\.com/common/")
 _CONNECTION = re.compile(r"/common/event/connsttus/devices/(?P<device>[^/]+)$")
@@ -144,3 +146,39 @@ def _failure_response(method: str, url: Any, failure: Failure) -> AiohttpClientM
     if isinstance(failure, str):
         return AiohttpClientMockResponse(method=method, url=url, text=failure)
     return _json(method, url, failure)
+
+
+_MOBILE = re.compile(r"^https://us\.mobile\.winix-iot\.com/")
+
+
+class FakeMobileApi:
+    """In-memory Winix mobile API (AES-encrypted bodies) for login handshake and device list."""
+
+    def __init__(self, aioclient_mock: AiohttpClientMocker) -> None:
+        self.device_list: list[dict[str, str]] = []
+        self.calls: list[str] = []
+        self._failures: dict[str, list[tuple[int, Any]]] = {}
+        aioclient_mock.post(_MOBILE, side_effect=self._handle)
+
+    def fail(self, endpoint: str, status: int, body: dict[str, Any] | bytes) -> None:
+        """Answer the next call to endpoint (e.g. getDeviceInfoList) with status and body.
+
+        A dict body is encrypted like Winix does; bytes are sent as-is.
+        """
+        self._failures.setdefault(endpoint, []).append((status, body))
+
+    async def _handle(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
+        endpoint = url.path.strip("/")
+        self.calls.append(endpoint)
+
+        if queued := self._failures.get(endpoint):
+            status, body = queued.pop(0)
+            content = encrypt(body) if isinstance(body, dict) else body
+            return AiohttpClientMockResponse(
+                method=method, url=url, status=status, response=content
+            )
+
+        body: dict[str, Any] = {"resultCode": "200", "resultMessage": "success"}
+        if endpoint == "getDeviceInfoList":
+            body["deviceInfoList"] = self.device_list
+        return AiohttpClientMockResponse(method=method, url=url, response=encrypt(body))

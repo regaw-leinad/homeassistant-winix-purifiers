@@ -67,19 +67,22 @@ class WinixDeviceClient:
 
     async def get_status(self) -> DeviceStatus:
         """Fetch the current device status."""
-        attrs = await self.get_raw_attributes()
+        return self.parse_status(await self.get_raw_attributes())
 
+    @classmethod
+    def parse_status(cls, attrs: dict[str, str]) -> DeviceStatus:
+        """Build a DeviceStatus from raw status attributes."""
         return DeviceStatus(
             power=_enum(Power, attrs.get(Attribute.POWER), Power.OFF),
             mode=_enum(Mode, attrs.get(Attribute.MODE), Mode.AUTO),
             airflow=_enum(Airflow, attrs.get(Attribute.AIRFLOW), Airflow.LOW),
-            air_quality=self._parse_air_quality(attrs),
+            air_quality=cls._parse_air_quality(attrs),
             plasmawave=_enum(Plasmawave, attrs.get(Attribute.PLASMAWAVE), Plasmawave.OFF),
-            filter_hours=self._parse_int(attrs.get(Attribute.FILTER_HOURS), 0),
-            air_qvalue=self._parse_int_optional(attrs.get(Attribute.AIR_QVALUE)),
-            ambient_light=self._parse_int_optional(attrs.get(Attribute.AMBIENT_LIGHT)),
-            pm25=self._parse_int_optional(attrs.get(Attribute.PM25)),
-            timer=self._parse_int_optional(attrs.get(Attribute.TIMER)),
+            filter_hours=cls._parse_int(attrs.get(Attribute.FILTER_HOURS), 0),
+            air_qvalue=cls._parse_int_optional(attrs.get(Attribute.AIR_QVALUE)),
+            ambient_light=cls._parse_int_optional(attrs.get(Attribute.AMBIENT_LIGHT)),
+            pm25=cls._parse_int_optional(attrs.get(Attribute.PM25)),
+            timer=cls._parse_int_optional(attrs.get(Attribute.TIMER)),
             child_lock=attrs.get(Attribute.CHILD_LOCK),
             brightness=attrs.get(Attribute.BRIGHTNESS),
             pollution_lamp=attrs.get(Attribute.POLLUTION_LAMP),

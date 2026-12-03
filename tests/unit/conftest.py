@@ -19,7 +19,7 @@ from custom_components.winix_purifiers.api import WinixAuthResponse, WinixDevice
 from custom_components.winix_purifiers.config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
 from custom_components.winix_purifiers.const import DOMAIN
 
-from .fake_winix import FakeWinix
+from .fake_winix import FakeMobileApi, FakeWinix
 
 IDENTITY_ID = "us-east-1:identity-1"
 
@@ -65,13 +65,7 @@ def mock_account(account_devices: list[WinixDevice]) -> Generator[MagicMock]:
     """Stand in for the Cognito login and mobile handshake, which run before any device call."""
     account = MagicMock()
     account.identity_id = IDENTITY_ID
-    account.auth = WinixAuthResponse(
-        user_id="user-1",
-        access_token="access",
-        id_token="id",
-        expires_at=time.time() + 3600,
-        refresh_token="refresh",
-    )
+    account.auth = auth_response()
     account.get_devices = AsyncMock(side_effect=lambda: list(account_devices))
     with patch(
         "custom_components.winix_purifiers.WinixAccount.from_existing_auth",
@@ -110,3 +104,45 @@ def entity_id(hass: HomeAssistant, platform: str, unique_id: str) -> str:
     found = er.async_get(hass).async_get_entity_id(platform, DOMAIN, unique_id)
     assert found, f"no {platform} entity with unique_id {unique_id}"
     return found
+
+
+@pytest.fixture
+def mobile_api(aioclient_mock: AiohttpClientMocker) -> FakeMobileApi:
+    return FakeMobileApi(aioclient_mock)
+
+
+def auth_response() -> WinixAuthResponse:
+    return WinixAuthResponse(
+        user_id="user-1",
+        access_token="access",
+        id_token="id",
+        expires_at=time.time() + 3600,
+        refresh_token="refresh",
+    )
+
+
+@pytest.fixture
+def cognito(monkeypatch: pytest.MonkeyPatch) -> Generator[MagicMock]:
+    """The AWS Cognito calls behind login, so the real account handshake runs against Winix fakes.
+
+    Set .login / .refresh side_effect to make them fail.
+    """
+    monkeypatch.setattr("custom_components.winix_purifiers.api.auth._LOGIN_RETRY_DELAY_SECONDS", 0)
+    calls = MagicMock()
+    calls.login.side_effect = lambda username, password: auth_response()
+    calls.refresh.side_effect = lambda refresh_token, user_id: auth_response()
+    with (
+        patch(
+            "custom_components.winix_purifiers.api.auth.WinixAuth._do_login",
+            side_effect=lambda *a: calls.login(*a),
+        ),
+        patch(
+            "custom_components.winix_purifiers.api.account.WinixAuth.refresh",
+            side_effect=lambda *a: calls.refresh(*a),
+        ),
+        patch(
+            "custom_components.winix_purifiers.api.account.WinixAccount._get_identity_id_sync",
+            return_value={"IdentityId": IDENTITY_ID},
+        ),
+    ):
+        yield calls

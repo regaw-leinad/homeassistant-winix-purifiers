@@ -15,6 +15,8 @@ from .device import (
     WinixDevice,
 )
 from .exceptions import (
+    InvalidCredentialsError,
+    MobileSessionInvalidError,
     NoDataError,
     RateLimitError,
     RefreshTokenExpiredError,
@@ -29,6 +31,8 @@ __all__ = [
     "AirQuality",
     "Attribute",
     "DeviceStatus",
+    "InvalidCredentialsError",
+    "MobileSessionInvalidError",
     "Mode",
     "ModelCapabilities",
     "NoDataError",

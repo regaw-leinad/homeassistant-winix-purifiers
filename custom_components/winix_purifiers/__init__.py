@@ -4,18 +4,21 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import (
     DeviceStatus,
+    InvalidCredentialsError,
+    MobileSessionInvalidError,
     ModelCapabilities,
     RefreshTokenExpiredError,
     WinixAccount,
-    WinixApiError,
+    WinixDevice,
     WinixDeviceClient,
+    WinixError,
 )
 from .config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN, LOGGER
@@ -42,10 +45,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Try existing refresh token first, fall back to full login
     account = await _create_account(hass, session, username, password, refresh_token, user_id)
 
-    # Fetch device list
     try:
         devices = await account.get_devices()
-    except WinixApiError as err:
+    except MobileSessionInvalidError:
+        LOGGER.debug("init:async_setup_entry() mobile session invalidated, logging in again")
+        account = await _login(hass, session, username, password)
+        devices = await _get_devices(account)
+    except WinixError as err:
         raise ConfigEntryNotReady(f"Failed to fetch devices: {err}") from err
 
     if not devices:
@@ -63,28 +69,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     identity_id = account.identity_id
+    scan_interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
 
     # Create a per-device coordinator for each device
     coordinators: dict[str, WinixDeviceCoordinator] = {}
     for device in devices:
-        client = WinixDeviceClient(session, device.device_id, identity_id)
-
-        # Initial status fetch to detect model capabilities
-        raw_attributes: dict[str, str] = {}
-        try:
-            raw_attributes = await client.get_raw_attributes()
-        except Exception:
-            LOGGER.debug(
-                "init:async_setup_entry() failed initial status for %s",
-                device.device_alias,
-            )
-
-        device.raw_attributes = raw_attributes
-        capabilities = ModelCapabilities(
-            model_name=device.model_name,
-            available_attributes=set(raw_attributes.keys()),
-        )
-
         device_data = WinixDeviceData(
             info=device,
             status=DeviceStatus(
@@ -95,18 +84,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 plasmawave="0",
                 filter_hours=0,
             ),
-            capabilities=capabilities,
-            client=client,
+            capabilities=ModelCapabilities(model_name=device.model_name),
+            client=WinixDeviceClient(session, device.device_id, identity_id),
         )
 
-        scan_interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         coordinator = WinixDeviceCoordinator(hass, entry, device_data, scan_interval)
         # Not first_refresh: one device's Winix hiccup shouldn't hold back setup of the others.
+        # A successful poll also records which model-specific entities the device supports.
         await coordinator.async_refresh()
         coordinators[device.device_id] = coordinator
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinators
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    for coordinator in coordinators.values():
+        if not coordinator.data.capabilities.available_attributes:
+            _reload_when_capabilities_known(hass, entry, coordinator)
 
     return True
 
@@ -155,6 +148,11 @@ async def _create_account(
         except Exception:
             LOGGER.debug("init:_create_account() refresh failed, trying full login")
 
+    return await _login(hass, session, username, password)
+
+
+async def _login(hass: HomeAssistant, session, username: str, password: str) -> WinixAccount:
+    """Log in with the password. Only rejected credentials need the user; the rest retries."""
     try:
         return await WinixAccount.from_credentials(
             session,
@@ -162,5 +160,30 @@ async def _create_account(
             password,
             login_fn=hass.async_add_executor_job,
         )
+    except InvalidCredentialsError as err:
+        raise ConfigEntryAuthFailed("Winix rejected the username or password") from err
     except Exception as err:
-        raise ConfigEntryAuthFailed("Failed to authenticate with Winix") from err
+        raise ConfigEntryNotReady(f"Failed to log in to Winix: {err}") from err
+
+
+async def _get_devices(account: WinixAccount) -> list[WinixDevice]:
+    try:
+        return await account.get_devices()
+    except WinixError as err:
+        raise ConfigEntryNotReady(f"Failed to fetch devices: {err}") from err
+
+
+def _reload_when_capabilities_known(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: WinixDeviceCoordinator
+) -> None:
+    """Model-specific entities need one successful poll; reload once a late device answers."""
+    reloading = False
+
+    @callback
+    def _check() -> None:
+        nonlocal reloading
+        if not reloading and coordinator.data.capabilities.available_attributes:
+            reloading = True
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(coordinator.async_add_listener(_check))

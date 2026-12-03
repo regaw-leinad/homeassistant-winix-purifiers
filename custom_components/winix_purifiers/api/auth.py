@@ -9,19 +9,28 @@ from dataclasses import dataclass
 import boto3
 from botocore import UNSIGNED
 from botocore.config import Config as BotoConfig
+from botocore.exceptions import ClientError
 from jose import jwt as jose_jwt
-from warrant_lite import WarrantLite
+from warrant_lite import ForceChangePasswordException, WarrantLite
 
 from .const import (
     COGNITO_APP_CLIENT_ID,
     COGNITO_REGION,
     COGNITO_USER_POOL_ID,
 )
-from .exceptions import RefreshTokenExpiredError, WinixAuthError
+from .exceptions import InvalidCredentialsError, RefreshTokenExpiredError, WinixAuthError
 
 _LOGGER = logging.getLogger(__name__)
 
 _LOGIN_RETRY_DELAY_SECONDS = 3
+
+# Cognito codes that mean the credentials themselves are wrong, so retrying can't help.
+_CREDENTIAL_ERROR_CODES = {
+    "NotAuthorizedException",
+    "PasswordResetRequiredException",
+    "UserNotConfirmedException",
+    "UserNotFoundException",
+}
 
 
 @dataclass
@@ -55,6 +64,8 @@ class WinixAuth:
             try:
                 return WinixAuth._do_login(username, password)
             except Exception as err:
+                if _is_credential_error(err):
+                    raise InvalidCredentialsError(f"Winix rejected the login: {err}") from err
                 last_error = err
                 _LOGGER.error(
                     "auth:login() attempt %d/%d failed: %s: %s",
@@ -130,3 +141,12 @@ class WinixAuth:
             expires_at=time.time() + expires_in,
             refresh_token=auth_result["RefreshToken"],
         )
+
+
+def _is_credential_error(err: Exception) -> bool:
+    if isinstance(err, ForceChangePasswordException):
+        return True
+    return (
+        isinstance(err, ClientError)
+        and err.response.get("Error", {}).get("Code") in _CREDENTIAL_ERROR_CODES
+    )
