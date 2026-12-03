@@ -22,6 +22,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
+      - run: mypy custom_components
 
   test:
     runs-on: ubuntu-latest
