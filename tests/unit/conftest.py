@@ -41,6 +41,14 @@ def winix_device(device_id: str, alias: str, mac: str) -> WinixDevice:
     return WinixDevice(device_id=device_id, mac=mac, device_alias=alias, model_name="C545")
 
 
+@pytest.fixture(autouse=True)
+def no_command_delays(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "custom_components.winix_purifiers.api.client.CONTROL_RETRY_DELAY_SECONDS", 0
+    )
+    monkeypatch.setattr("custom_components.winix_purifiers.fan.COMMAND_DELAY_SECONDS", 0)
+
+
 @pytest.fixture
 def fake_winix(aioclient_mock: AiohttpClientMocker) -> FakeWinix:
     return FakeWinix(aioclient_mock)

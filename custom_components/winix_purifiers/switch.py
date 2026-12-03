@@ -58,7 +58,7 @@ class WinixPlasmawaveSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_plasmawave(Plasmawave.ON),
-            optimistic_update=lambda s: setattr(s, "plasmawave", Plasmawave.ON),
+            apply=lambda s: setattr(s, "plasmawave", Plasmawave.ON),
         )
 
     async def async_turn_off(self, **kwargs) -> None:
@@ -67,7 +67,7 @@ class WinixPlasmawaveSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_plasmawave(Plasmawave.OFF),
-            optimistic_update=lambda s: setattr(s, "plasmawave", Plasmawave.OFF),
+            apply=lambda s: setattr(s, "plasmawave", Plasmawave.OFF),
         )
 
 
@@ -92,7 +92,7 @@ class WinixChildLockSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_child_lock("1"),
-            optimistic_update=lambda s: setattr(s, "child_lock", "1"),
+            apply=lambda s: setattr(s, "child_lock", "1"),
         )
 
     async def async_turn_off(self, **kwargs) -> None:
@@ -101,7 +101,7 @@ class WinixChildLockSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_child_lock("0"),
-            optimistic_update=lambda s: setattr(s, "child_lock", "0"),
+            apply=lambda s: setattr(s, "child_lock", "0"),
         )
 
 
@@ -126,7 +126,7 @@ class WinixPollutionLampSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_pollution_lamp("1"),
-            optimistic_update=lambda s: setattr(s, "pollution_lamp", "1"),
+            apply=lambda s: setattr(s, "pollution_lamp", "1"),
         )
 
     async def async_turn_off(self, **kwargs) -> None:
@@ -135,7 +135,7 @@ class WinixPollutionLampSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_pollution_lamp("0"),
-            optimistic_update=lambda s: setattr(s, "pollution_lamp", "0"),
+            apply=lambda s: setattr(s, "pollution_lamp", "0"),
         )
 
 
@@ -159,7 +159,7 @@ class WinixUVSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_uv("1"),
-            optimistic_update=lambda s: setattr(s, "uv", "1"),
+            apply=lambda s: setattr(s, "uv", "1"),
         )
 
     async def async_turn_off(self, **kwargs) -> None:
@@ -168,5 +168,5 @@ class WinixUVSwitch(WinixEntity, SwitchEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_uv("0"),
-            optimistic_update=lambda s: setattr(s, "uv", "0"),
+            apply=lambda s: setattr(s, "uv", "0"),
         )

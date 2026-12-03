@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from enum import StrEnum
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 import aiohttp
 
 from .const import (
+    CONTROL_RETRY_DELAY_SECONDS,
     REQUEST_TIMEOUT_SECONDS,
     URL_DEVICE_CONNECTION,
     URL_DEVICE_CONTROL,
@@ -159,7 +161,13 @@ class WinixDeviceClient:
             attribute=attribute,
             value=value,
         )
-        data = await self._get(url)
+        try:
+            data = await self._get(url)
+        except UpstreamUnavailableError as err:
+            # Writes are idempotent, so one retry rides out a Winix blip safely.
+            _LOGGER.debug("client:set %s=%s failed (%s), retrying", attribute, value, err)
+            await asyncio.sleep(CONTROL_RETRY_DELAY_SECONDS)
+            data = await self._get(url)
 
         result_message = data["headers"]["resultMessage"]
         if _is_error(result_message):

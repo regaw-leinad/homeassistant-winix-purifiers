@@ -72,7 +72,7 @@ class WinixBrightnessSelect(WinixEntity, SelectEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_brightness(value),
-            optimistic_update=lambda s: setattr(s, "brightness", value),
+            apply=lambda s: setattr(s, "brightness", value),
         )
 
 
@@ -102,5 +102,5 @@ class WinixTimerSelect(WinixEntity, SelectEntity):
 
         await self.coordinator.async_send_command(
             lambda: client.set_timer(value),
-            optimistic_update=lambda s: setattr(s, "timer", int(value)),
+            apply=lambda s: setattr(s, "timer", int(value)),
         )

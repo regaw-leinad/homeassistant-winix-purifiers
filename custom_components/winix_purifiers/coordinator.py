@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from collections.abc import Callable, Coroutine
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
@@ -61,6 +64,8 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             update_interval=timedelta(seconds=scan_interval),
         )
         self._device_data = device_data
+        # Polls wait for in-flight commands so they never show a half-applied sequence.
+        self._lock = asyncio.Lock()
         # Set before the first poll so entities can be built even if that poll fails.
         self.data = device_data
 
@@ -73,9 +78,10 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         data = self._device_data
 
         try:
-            connected = await data.client.is_connected()
-            if connected:
-                data.status = await data.client.get_status()
+            async with self._lock:
+                connected = await data.client.is_connected()
+                if connected:
+                    data.status = await data.client.get_status()
         except RateLimitError as err:
             raise UpdateFailed(
                 f"rate limited by Winix: {err}", retry_after=RATE_LIMIT_RETRY_SECONDS
@@ -114,14 +120,42 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             _LOGGER.info("%s reconnected to Winix", data.info.device_alias)
         data.connected = connected
 
+    @asynccontextmanager
+    async def async_command(
+        self, optimistic: Callable[[DeviceStatus], None]
+    ) -> AsyncIterator[DeviceStatus]:
+        """Run a sequence of device writes, showing `optimistic` while they run.
+
+        Apply each write that succeeds to the yielded copy; it's what's shown afterward,
+        so a failure partway shows what the device actually accepted.
+        """
+        async with self._lock:
+            data = self._device_data
+            confirmed = replace(data.status)
+            optimistic(data.status)
+            self.async_set_updated_data(data)
+            try:
+                yield confirmed
+            except WinixApiError as err:
+                raise HomeAssistantError(_command_error(data.info.device_alias, err)) from err
+            finally:
+                data.status = confirmed
+                self.async_set_updated_data(data)
+
     async def async_send_command(
         self,
         command: Callable[[], Coroutine[Any, Any, None]],
-        optimistic_update: Callable[[DeviceStatus], None] | None = None,
+        apply: Callable[[DeviceStatus], None],
     ) -> None:
-        """Send a command to this device with optimistic state update."""
-        if optimistic_update:
-            optimistic_update(self._device_data.status)
-            self.async_set_updated_data(self._device_data)
+        """Send a single write and apply its effect to the shown state."""
+        async with self.async_command(apply) as confirmed:
+            await command()
+            apply(confirmed)
 
-        await command()
+
+def _command_error(name: str, err: WinixApiError) -> str:
+    if isinstance(err, RateLimitError):
+        return f"Winix is rate limiting requests for {name}, try again in a minute"
+    if isinstance(err, UpstreamUnavailableError):
+        return f"Winix didn't respond to the command for {name}, try again"
+    return f"Winix rejected the command for {name}: {err}"
