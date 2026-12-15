@@ -21,6 +21,7 @@ MOBILE_MODEL = "SM-G988B"
 MOBILE_OS_TYPE = "android"
 MOBILE_OS_VERSION = "29"
 MOBILE_LANG = "en"
+MOBILE_USER_AGENT = "Dart/3.11 (dart:io)"
 
 # Mobile API endpoints (encrypted)
 URL_REGISTER_USER = "https://us.mobile.winix-iot.com/registerUser"

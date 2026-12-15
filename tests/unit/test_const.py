@@ -28,6 +28,11 @@ class TestMobileAppVersion:
         assert const.MOBILE_APP_VERSION == "1.5.7"
 
 
+class TestUserAgent:
+    def test_matches_winix_app_prefix(self):
+        assert const.MOBILE_USER_AGENT.startswith("Dart/")
+
+
 class TestControlUrlFormat:
     """Control URL now embeds the user's Cognito identityId (replaces hardcoded A211)."""
 

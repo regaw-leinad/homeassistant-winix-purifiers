@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.winix_purifiers.api.client import WinixDeviceClient
+from custom_components.winix_purifiers.api.const import MOBILE_USER_AGENT
 from custom_components.winix_purifiers.api.device import Power
 
 
@@ -103,3 +104,21 @@ class TestStatusUrl:
         url = session.get.call_args.args[0]
         assert url == "https://us.api.winix-iot.com/common/event/sttus/devices/dev123"
         assert "us-east-1:should-not-appear" not in url
+
+
+class TestRequestHeaders:
+    async def test_status_read_sends_app_user_agent(self):
+        session = _make_session()
+        client = WinixDeviceClient(session, "dev123", "us-east-1:abc")
+
+        await client.is_connected()
+
+        assert session.get.call_args.kwargs["headers"]["User-Agent"] == MOBILE_USER_AGENT
+
+    async def test_control_write_sends_app_user_agent(self):
+        session = _make_session()
+        client = WinixDeviceClient(session, "dev123", "us-east-1:abc")
+
+        await client.set_power(Power.ON)
+
+        assert session.get.call_args.kwargs["headers"]["User-Agent"] == MOBILE_USER_AGENT
