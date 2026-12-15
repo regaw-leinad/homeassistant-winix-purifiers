@@ -77,6 +77,8 @@ class TestDeviceControl:
             # Restore original power state
             await client.set_power(original.power)
             await settle()
+            restored = await client.get_status()
+            assert restored.power == original.power
 
     async def test_mode_and_airflow(
         self, winix_username: str, winix_password: str, winix_device_id: str
@@ -102,10 +104,22 @@ class TestDeviceControl:
             assert status.mode == Mode.MANUAL
             assert status.airflow == Airflow.HIGH
 
-            # Restore original state
+            # Restore original state. In Auto the device drives airflow itself, and
+            # an explicit set_airflow does not merely fail to stick: it kicks the
+            # device back out of Auto into Manual. So only write airflow when the
+            # original mode was Manual.
             await client.set_mode(original.mode)
             await settle()
-            await client.set_airflow(original.airflow)
-            await settle()
+            if original.mode == Mode.MANUAL:
+                await client.set_airflow(original.airflow)
+                await settle()
             await client.set_power(original.power)
             await settle()
+
+            # Assert the restore actually took, so a silent failure to put the
+            # device back cannot pass as green.
+            restored = await client.get_status()
+            assert restored.power == original.power
+            assert restored.mode == original.mode
+            if original.mode == Mode.MANUAL:
+                assert restored.airflow == original.airflow

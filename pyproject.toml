@@ -24,6 +24,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
+addopts = "-p homeassistant"
 asyncio_mode = "auto"
 testpaths = ["tests"]
 ha_test_config_dir = "."
