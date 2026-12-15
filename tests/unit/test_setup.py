@@ -22,8 +22,8 @@ from .fake_winix import FakeMobileApi, FakeWinix
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
-DEVICE = "847207337F92_bc3q8lwuc0"
-MAC = "847207337F92"
+DEVICE = "F6E5D4C3B2A1_officeroom"
+MAC = "F6E5D4C3B2A1"
 
 WRONG_PASSWORD = ClientError(
     {"Error": {"Code": "NotAuthorizedException", "Message": "Incorrect username or password."}},

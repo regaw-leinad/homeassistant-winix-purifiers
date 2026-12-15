@@ -64,6 +64,9 @@
       },
       "filter_life": {
         "name": "Filter life"
+      },
+      "fan_speed": {
+        "name": "Fan speed"
       }
     },
     "binary_sensor": {

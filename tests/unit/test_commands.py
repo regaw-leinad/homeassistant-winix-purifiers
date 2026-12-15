@@ -23,13 +23,13 @@ from .fake_winix import FakeWinix
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "mock_account")
 
-DEVICE = "847207CA25BB_05z82up380"
+DEVICE = "A1B2C3D4E5F6_livingroom"
 PERCENT_BY_AIRFLOW = {"01": 25, "02": 50, "03": 75, "05": 100}
 
 
 @pytest.fixture
 def account_devices():
-    return [winix_device(DEVICE, "Living Room", "847207CA25BB")]
+    return [winix_device(DEVICE, "Living Room", "A1B2C3D4E5F6")]
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +38,7 @@ def device(fake_winix: FakeWinix) -> None:
 
 
 def fan(hass: HomeAssistant) -> str:
-    return entity_id(hass, "fan", "winix_purifiers_847207ca25bb")
+    return entity_id(hass, "fan", "winix_purifiers_a1b2c3d4e5f6")
 
 
 def assert_shows_device(hass: HomeAssistant, fake_winix: FakeWinix) -> None:
@@ -224,7 +224,7 @@ async def test_failed_switch_write_raises_and_shows_device_state(
     hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
 ) -> None:
     await setup_integration(hass, config_entry)
-    plasmawave = entity_id(hass, "switch", "winix_purifiers_847207ca25bb_plasmawave")
+    plasmawave = entity_id(hass, "switch", "winix_purifiers_a1b2c3d4e5f6_plasmawave")
     fake_winix.fail_until_healed(DEVICE, "control", 503)
 
     with pytest.raises(HomeAssistantError):

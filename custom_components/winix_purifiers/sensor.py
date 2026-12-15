@@ -11,9 +11,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import LIGHT_LUX, PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util.percentage import ordered_list_item_to_percentage
 
-from .api import AirQuality
-from .const import DOMAIN, MAX_FILTER_HOURS
+from .api import Airflow, AirQuality, Power
+from .const import DOMAIN, MAX_FILTER_HOURS, ORDERED_AIRFLOW_SPEEDS
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
 
@@ -42,6 +43,7 @@ async def async_setup_entry(
         # Always available
         entities.append(WinixAirQualitySensor(coordinator))
         entities.append(WinixFilterLifeSensor(coordinator))
+        entities.append(WinixFanSpeedSensor(coordinator))
 
         # Model-dependent
         if caps.has_ambient_light:
@@ -134,3 +136,26 @@ class WinixFilterLifeSensor(WinixEntity, SensorEntity):
             return 100
         remaining = max(MAX_FILTER_HOURS - hours, 0)
         return round((remaining / MAX_FILTER_HOURS) * 100)
+
+
+class WinixFanSpeedSensor(WinixEntity, SensorEntity):
+    """Fan speed as a percentage, for graphing how hard the purifier works."""
+
+    _attr_translation_key = "fan_speed"
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
+        super().__init__(coordinator)
+        mac = self.device_data.info.mac.lower()
+        self._attr_unique_id = f"{DOMAIN}_{mac}_fan_speed"
+
+    @property
+    def native_value(self) -> int | None:
+        status = self.device_data.status
+        if status.power != Power.ON:
+            return None
+        if status.airflow == Airflow.SLEEP:
+            return 0
+        return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, status.airflow)
