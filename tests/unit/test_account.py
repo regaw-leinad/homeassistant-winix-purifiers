@@ -8,6 +8,8 @@ import pytest
 
 from custom_components.winix_purifiers.api.account import WinixAccount
 from custom_components.winix_purifiers.api.auth import WinixAuthResponse
+from custom_components.winix_purifiers.api.const import MOBILE_USER_AGENT
+from custom_components.winix_purifiers.api.crypto import encrypt
 from custom_components.winix_purifiers.api.exceptions import WinixApiError
 
 
@@ -266,3 +268,21 @@ class TestUuidStability:
         a = _make_account(_make_auth("abc"))
         b = _make_account(_make_auth("xyz"))
         assert a._uuid != b._uuid
+
+
+class TestMobilePostHeaders:
+    async def test_sends_app_user_agent_and_binary_content_type(self):
+        resp = MagicMock(status=200, read=AsyncMock(return_value=encrypt({"resultCode": "200"})))
+        ctx = MagicMock(
+            __aenter__=AsyncMock(return_value=resp), __aexit__=AsyncMock(return_value=None)
+        )
+        account = _make_account()
+        account._session.post = MagicMock(return_value=ctx)
+
+        await account._mobile_post("https://us.mobile.winix-iot.com/init", {})
+
+        assert account._session.post.call_args.kwargs["headers"] == {
+            "User-Agent": MOBILE_USER_AGENT,
+            "Content-Type": "application/octet-stream",
+            "Accept": "application/octet-stream",
+        }

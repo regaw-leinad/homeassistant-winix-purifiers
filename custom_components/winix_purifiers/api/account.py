@@ -23,7 +23,6 @@ from .const import (
     MOBILE_MODEL,
     MOBILE_OS_TYPE,
     MOBILE_OS_VERSION,
-    REQUEST_TIMEOUT_SECONDS,
     TOKEN_EXPIRY_BUFFER_SECONDS,
     URL_CHECK_ACCESS_TOKEN,
     URL_GET_DEVICE_INFO_LIST,
@@ -35,12 +34,11 @@ from .const import (
 from .crypto import decrypt, encrypt
 from .device import WinixDevice
 from .exceptions import MobileSessionInvalidError, UpstreamUnavailableError, WinixApiError
+from .http import post_binary
 
 _COGNITO_LOGINS_PROVIDER = f"cognito-idp.{COGNITO_REGION}.amazonaws.com/{COGNITO_USER_POOL_ID}"
 
 _LOGGER = logging.getLogger(__name__)
-
-_TIMEOUT = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_SECONDS)
 
 # Sent with HTTP 400 when another login took over the session ("MULTI LOGIN",
 # "The user is not valid"). A fresh login reclaims it.
@@ -287,18 +285,8 @@ class WinixAccount:
 
     async def _mobile_post(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Send an encrypted POST to the Winix mobile API."""
-        encrypted = encrypt(payload)
-
         try:
-            async with self._session.post(
-                url,
-                data=encrypted,
-                headers={
-                    "Content-Type": "application/octet-stream",
-                    "Accept": "application/octet-stream",
-                },
-                timeout=_TIMEOUT,
-            ) as resp:
+            async with post_binary(self._session, url, encrypt(payload)) as resp:
                 status = resp.status
                 data = await resp.read()
         except (aiohttp.ClientError, TimeoutError) as err:

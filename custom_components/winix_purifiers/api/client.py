@@ -11,7 +11,6 @@ import aiohttp
 
 from .const import (
     CONTROL_RETRY_DELAY_SECONDS,
-    REQUEST_TIMEOUT_SECONDS,
     URL_DEVICE_CONNECTION,
     URL_DEVICE_CONTROL,
     URL_DEVICE_STATUS,
@@ -26,10 +25,9 @@ from .device import (
     Power,
 )
 from .exceptions import NoDataError, RateLimitError, UpstreamUnavailableError, WinixApiError
+from .http import get
 
 _LOGGER = logging.getLogger(__name__)
-
-_TIMEOUT = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_SECONDS)
 
 # Known air quality enum values
 _AIR_QUALITY_VALUES = {
@@ -182,7 +180,7 @@ class WinixDeviceClient:
     async def _get(self, url: str) -> dict[str, Any]:
         """GET a Winix IoT endpoint, raising a typed error for each failure kind."""
         try:
-            async with self._session.get(url, timeout=_TIMEOUT) as resp:
+            async with get(self._session, url) as resp:
                 if resp.status in (403, 429):
                     raise RateLimitError(f"HTTP {resp.status}")
                 if resp.status >= 500:

@@ -27,6 +27,7 @@ from custom_components.winix_purifiers.api.const import (
     MOBILE_OS_VERSION,
 )
 from custom_components.winix_purifiers.api.crypto import decrypt, encrypt
+from custom_components.winix_purifiers.api.http import post_binary
 
 KNOWN_ATTRS = {
     "A02",
@@ -59,14 +60,8 @@ async def fetch_model_list(session: aiohttp.ClientSession, access_token: str, uu
         "mobileModel": MOBILE_MODEL,
     }
 
-    encrypted = encrypt(payload)
-    async with session.post(
-        "https://us.mobile.winix-iot.com/getAllModelGroupInfoList",
-        data=encrypted,
-        headers={
-            "Content-Type": "application/octet-stream",
-            "Accept": "application/octet-stream",
-        },
+    async with post_binary(
+        session, "https://us.mobile.winix-iot.com/getAllModelGroupInfoList", encrypt(payload)
     ) as resp:
         data = await resp.read()
 
