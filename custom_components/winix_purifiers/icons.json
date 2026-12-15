@@ -8,6 +8,9 @@
     "sensor": {
       "filter_life": {
         "default": "mdi:air-filter"
+      },
+      "fan_speed": {
+        "default": "mdi:fan"
       }
     },
     "binary_sensor": {

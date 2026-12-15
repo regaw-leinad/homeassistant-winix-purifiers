@@ -26,8 +26,8 @@ from .fake_winix import FakeWinix
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "mock_account")
 
-OFFICE = "847207337F92_bc3q8lwuc0"
-LIVING = "847207CA25BB_05z82up380"
+OFFICE = "F6E5D4C3B2A1_officeroom"
+LIVING = "A1B2C3D4E5F6_livingroom"
 POLL = 30
 
 NO_DATA = {"headers": {"resultCode": "S100", "resultMessage": "no data"}, "body": {}}
@@ -47,8 +47,8 @@ TRANSIENT_FAILURES = [
 @pytest.fixture
 def account_devices():
     return [
-        winix_device(OFFICE, "Office", "847207337F92"),
-        winix_device(LIVING, "Living Room", "847207CA25BB"),
+        winix_device(OFFICE, "Office", "F6E5D4C3B2A1"),
+        winix_device(LIVING, "Living Room", "A1B2C3D4E5F6"),
     ]
 
 
@@ -59,11 +59,11 @@ def devices(fake_winix: FakeWinix) -> None:
 
 
 def office_fan(hass: HomeAssistant) -> str:
-    return entity_id(hass, "fan", "winix_purifiers_847207337f92")
+    return entity_id(hass, "fan", "winix_purifiers_f6e5d4c3b2a1")
 
 
 def living_fan(hass: HomeAssistant) -> str:
-    return entity_id(hass, "fan", "winix_purifiers_847207ca25bb")
+    return entity_id(hass, "fan", "winix_purifiers_a1b2c3d4e5f6")
 
 
 def logged(caplog: pytest.LogCaptureFixture, text: str) -> int:
@@ -78,7 +78,7 @@ async def test_connected_device_reports_device_state(
     fan = hass.states.get(living_fan(hass))
     assert fan.state == STATE_ON
     assert fan.attributes["percentage"] == 50
-    air_quality = entity_id(hass, "sensor", "winix_purifiers_847207ca25bb_air_quality")
+    air_quality = entity_id(hass, "sensor", "winix_purifiers_a1b2c3d4e5f6_air_quality")
     assert hass.states.get(air_quality).state == "108"
 
 
@@ -220,7 +220,7 @@ async def test_unknown_attribute_value_does_not_fail_the_poll(
     await setup_integration(hass, config_entry)
 
     assert hass.states.get(living_fan(hass)).state == STATE_ON
-    air_quality = entity_id(hass, "sensor", "winix_purifiers_847207ca25bb_air_quality")
+    air_quality = entity_id(hass, "sensor", "winix_purifiers_a1b2c3d4e5f6_air_quality")
     assert hass.states.get(air_quality).state == "108"
 
 

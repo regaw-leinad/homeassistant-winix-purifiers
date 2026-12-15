@@ -108,6 +108,7 @@ Each purifier exposes the following entities:
 
 ### Diagnostics
 - **Filter Life**: Remaining filter life percentage
+- **Fan Speed**: Current fan speed percentage for graphing (Sleep is 0, no value while off)
 - **Filter Replacement**: Problem indicator when filter life is below threshold
 - **Filter Door**: Door open/closed status (model-dependent)
 - **Filter Missing**: Alert when filter is not detected (model-dependent)
