@@ -7,13 +7,14 @@ import logging
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     DeviceStatus,
@@ -25,7 +26,13 @@ from .api import (
     WinixDevice,
     WinixDeviceClient,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, RATE_LIMIT_RETRY_SECONDS, UNREACHABLE_THRESHOLD
+from .const import (
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    RATE_LIMIT_MARGIN_SECONDS,
+    RATE_LIMIT_PAUSE_SECONDS,
+    UNREACHABLE_THRESHOLD,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +73,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         self._device_data = device_data
         # Polls wait for in-flight commands so they never show a half-applied sequence.
         self._lock = asyncio.Lock()
+        self._paused_until: datetime | None = None
         # Set before the first poll so entities can be built even if that poll fails.
         self.data = device_data
 
@@ -76,6 +84,10 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
     async def _async_update_data(self) -> WinixDeviceData:
         """Poll this device for current status."""
         data = self._device_data
+        if remaining := self._pause_remaining():
+            raise UpdateFailed(
+                f"rate limited by Winix, retrying in {remaining:.0f}s", retry_after=remaining
+            )
 
         try:
             async with self._lock:
@@ -86,9 +98,9 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
                     if not data.capabilities.available_attributes:
                         data.capabilities.available_attributes = set(attrs)
         except RateLimitError as err:
-            raise UpdateFailed(
-                f"rate limited by Winix: {err}", retry_after=RATE_LIMIT_RETRY_SECONDS
-            ) from err
+            pause = (err.retry_after or RATE_LIMIT_PAUSE_SECONDS) + RATE_LIMIT_MARGIN_SECONDS
+            self._paused_until = dt_util.utcnow() + timedelta(seconds=pause)
+            raise UpdateFailed(f"rate limited by Winix: {err}", retry_after=pause) from err
         except (UpstreamUnavailableError, NoDataError) as err:
             # Winix-side hiccup: keep last-known state and stay available.
             raise UpdateFailed(f"Winix unavailable: {type(err).__name__}: {err}") from err
@@ -104,6 +116,11 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         if connected:
             data.has_received_data = True
         return data
+
+    def _pause_remaining(self) -> float:
+        if self._paused_until is None:
+            return 0
+        return max(0, (self._paused_until - dt_util.utcnow()).total_seconds())
 
     @callback
     def _async_refresh_finished(self) -> None:

@@ -26,7 +26,7 @@ from .api import (
     WinixError,
 )
 from .config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN, LOGGER
+from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN, LOGGER, MIN_SCAN_INTERVAL
 from .coordinator import WinixDeviceCoordinator, WinixDeviceData
 
 PLATFORMS = [
@@ -74,7 +74,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     identity_id = account.identity_id
-    scan_interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    scan_interval = max(
+        entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL), MIN_SCAN_INTERVAL
+    )
 
     # Create a per-device coordinator for each device
     coordinators: dict[str, WinixDeviceCoordinator] = {}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from enum import StrEnum
 from typing import Any
 
@@ -182,7 +183,10 @@ class WinixDeviceClient:
         try:
             async with get(self._session, url) as resp:
                 if resp.status in (403, 429):
-                    raise RateLimitError(f"HTTP {resp.status}")
+                    raise RateLimitError(
+                        f"HTTP {resp.status}",
+                        retry_after=_parse_retry_after(resp.headers.get("Retry-After")),
+                    )
                 if resp.status >= 500:
                     raise UpstreamUnavailableError(f"HTTP {resp.status}")
                 if resp.status != 200:
@@ -250,6 +254,16 @@ def _enum[E: StrEnum](cls: type[E], raw: str | None, default: E) -> E:
     except ValueError:
         _LOGGER.debug("client: unknown %s value %r, using %s", cls.__name__, raw, default)
         return default
+
+
+def _parse_retry_after(value: str | None) -> float | None:
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        return None
+    return seconds if math.isfinite(seconds) and seconds > 0 else None
 
 
 def _is_error(result_message: str) -> bool:

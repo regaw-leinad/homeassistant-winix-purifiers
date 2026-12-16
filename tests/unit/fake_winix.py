@@ -23,8 +23,16 @@ _CONTROL = re.compile(
     r"/common/control/devices/(?P<device>[^/]+)/(?P<identity>[^/]+)/(?P<attr>\w+):(?P<value>\w+)$"
 )
 
-# A failure is an HTTP status, an exception to raise, or a raw 200 body.
-Failure = int | BaseException | dict[str, Any] | str
+
+@dataclass(frozen=True)
+class Blocked:
+    """Winix's rate limit answer: 429 with a Retry-After."""
+
+    retry_after: int
+
+
+# A failure is an HTTP status, a rate limit block, an exception to raise, or a raw 200 body.
+Failure = int | Blocked | BaseException | dict[str, Any] | str
 
 
 @dataclass
@@ -142,6 +150,14 @@ def _failure_response(method: str, url: Any, failure: Failure) -> AiohttpClientM
     if isinstance(failure, int):
         return AiohttpClientMockResponse(
             method=method, url=url, status=failure, json={"message": "Internal server error"}
+        )
+    if isinstance(failure, Blocked):
+        return AiohttpClientMockResponse(
+            method=method,
+            url=url,
+            status=429,
+            headers={"Retry-After": str(failure.retry_after)},
+            json={"code": 429, "message": "Too many requests. Please try again later."},
         )
     if isinstance(failure, str):
         return AiohttpClientMockResponse(method=method, url=url, text=failure)

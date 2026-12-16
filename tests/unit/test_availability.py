@@ -9,10 +9,20 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.winix_purifiers.api import UpstreamUnavailableError, WinixDeviceClient
+from custom_components.winix_purifiers.api import (
+    RateLimitError,
+    UpstreamUnavailableError,
+    WinixDeviceClient,
+)
 from custom_components.winix_purifiers.api.device import Power
+from custom_components.winix_purifiers.const import (
+    DEFAULT_SCAN_INTERVAL,
+    RATE_LIMIT_MARGIN_SECONDS,
+    RATE_LIMIT_PAUSE_SECONDS,
+)
 
 from .conftest import (
     C545_ATTRIBUTES,
@@ -22,13 +32,13 @@ from .conftest import (
     setup_integration,
     winix_device,
 )
-from .fake_winix import FakeWinix
+from .fake_winix import Blocked, FakeWinix
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "mock_account")
 
 OFFICE = "F6E5D4C3B2A1_officeroom"
 LIVING = "A1B2C3D4E5F6_livingroom"
-POLL = 30
+POLL = DEFAULT_SCAN_INTERVAL
 
 NO_DATA = {"headers": {"resultCode": "S100", "resultMessage": "no data"}, "body": {}}
 
@@ -164,8 +174,28 @@ async def test_transient_winix_failure_keeps_last_known_state(
     assert logged(caplog, "Fetching winix_purifiers_Living Room data recovered") == 1
 
 
+async def test_rate_limit_waits_past_retry_after_before_polling_again(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_integration(hass, config_entry)
+    fake_winix.fail(LIVING, "status", Blocked(retry_after=300))
+
+    await advance(hass, freezer, POLL)
+    polls = fake_winix.count(LIVING, "connection")
+
+    await advance(hass, freezer, 300)
+    assert fake_winix.count(LIVING, "connection") == polls
+    assert hass.states.get(living_fan(hass)).state == STATE_ON
+
+    await advance(hass, freezer, RATE_LIMIT_MARGIN_SECONDS)
+    assert fake_winix.count(LIVING, "connection") == polls + 1
+
+
 @pytest.mark.parametrize("status", [403, 429])
-async def test_rate_limit_waits_a_minute_before_polling_again(
+async def test_rate_limit_without_retry_after_pauses_for_the_default(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_winix: FakeWinix,
@@ -178,12 +208,54 @@ async def test_rate_limit_waits_a_minute_before_polling_again(
     await advance(hass, freezer, POLL)
     polls = fake_winix.count(LIVING, "connection")
 
-    await advance(hass, freezer, POLL)
+    await advance(hass, freezer, RATE_LIMIT_PAUSE_SECONDS)
     assert fake_winix.count(LIVING, "connection") == polls
-    assert hass.states.get(living_fan(hass)).state == STATE_ON
 
-    await advance(hass, freezer, POLL)
+    await advance(hass, freezer, RATE_LIMIT_MARGIN_SECONDS)
     assert fake_winix.count(LIVING, "connection") == polls + 1
+
+
+async def test_manual_refresh_during_a_rate_limit_pause_does_not_poll(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await async_setup_component(hass, "homeassistant", {})
+    await setup_integration(hass, config_entry)
+    fake_winix.fail(LIVING, "status", Blocked(retry_after=300))
+    await advance(hass, freezer, POLL)
+    polls = fake_winix.count(LIVING, "connection")
+
+    await hass.services.async_call(
+        "homeassistant", "update_entity", {"entity_id": living_fan(hass)}, blocking=True
+    )
+
+    assert fake_winix.count(LIVING, "connection") == polls
+
+
+async def test_rate_limit_reports_winix_retry_after(
+    hass: HomeAssistant, fake_winix: FakeWinix
+) -> None:
+    client = WinixDeviceClient(async_get_clientsession(hass), LIVING, IDENTITY_ID)
+    fake_winix.fail(LIVING, "status", Blocked(retry_after=600))
+
+    with pytest.raises(RateLimitError) as raised:
+        await client.get_raw_attributes()
+
+    assert raised.value.retry_after == 600
+
+
+async def test_rate_limit_without_retry_after_reports_none(
+    hass: HomeAssistant, fake_winix: FakeWinix
+) -> None:
+    client = WinixDeviceClient(async_get_clientsession(hass), LIVING, IDENTITY_ID)
+    fake_winix.fail(LIVING, "status", 429)
+
+    with pytest.raises(RateLimitError) as raised:
+        await client.get_raw_attributes()
+
+    assert raised.value.retry_after is None
 
 
 async def test_real_errors_mark_device_unavailable_after_three_polls(

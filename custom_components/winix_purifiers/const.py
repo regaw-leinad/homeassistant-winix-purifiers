@@ -12,8 +12,9 @@ LOGGER = logging.getLogger(__package__)
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_FILTER_REPLACEMENT_THRESHOLD = "filter_replacement_threshold"
 
-DEFAULT_SCAN_INTERVAL = 30  # seconds
-MIN_SCAN_INTERVAL = 15  # seconds
+DEFAULT_SCAN_INTERVAL = 90  # seconds
+# Winix blocks a device's status after about 10 requests in 10 minutes.
+MIN_SCAN_INTERVAL = 90  # seconds
 
 # Fan speed mapping (4 manual speeds, Sleep is a preset)
 ORDERED_AIRFLOW_SPEEDS = [Airflow.LOW, Airflow.MEDIUM, Airflow.HIGH, Airflow.TURBO]
@@ -25,7 +26,10 @@ PRESET_MODES = [PRESET_AUTO, PRESET_SLEEP]
 
 # Reachability
 UNREACHABLE_THRESHOLD = 3
-RATE_LIMIT_RETRY_SECONDS = 60
+# Used when Winix sends no Retry-After.
+RATE_LIMIT_PAUSE_SECONDS = 600
+# Winix keeps a device blocked a little past its Retry-After.
+RATE_LIMIT_MARGIN_SECONDS = 30
 
 # Command timing
 COMMAND_DELAY_SECONDS = 1.5  # Delay between mode and airflow commands
