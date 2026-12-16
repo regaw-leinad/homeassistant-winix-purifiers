@@ -27,7 +27,7 @@ def fan_speed(hass: HomeAssistant) -> str:
 @pytest.mark.parametrize(
     ("airflow", "expected"),
     [
-        pytest.param("06", "0", id="sleep"),
+        pytest.param("06", "12", id="sleep"),
         pytest.param("01", "25", id="low"),
         pytest.param("02", "50", id="medium"),
         pytest.param("03", "75", id="high"),

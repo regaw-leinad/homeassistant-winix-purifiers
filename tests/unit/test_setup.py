@@ -15,7 +15,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.winix_purifiers.api import RefreshTokenExpiredError
-from custom_components.winix_purifiers.const import DOMAIN
+from custom_components.winix_purifiers.const import DEFAULT_SCAN_INTERVAL, DOMAIN
 
 from .conftest import C545_ATTRIBUTES, advance, entity_id, setup_integration, winix_device
 from .fake_winix import FakeMobileApi, FakeWinix
@@ -161,7 +161,7 @@ async def test_device_offline_at_boot_gets_its_model_entities_once_it_answers(
     assert fake_winix.count(DEVICE, "status") == 0
 
     fake_winix.devices[DEVICE].connected = True
-    await advance(hass, freezer, 30)
+    await advance(hass, freezer, DEFAULT_SCAN_INTERVAL)
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.LOADED

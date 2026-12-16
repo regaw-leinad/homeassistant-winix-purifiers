@@ -18,6 +18,8 @@ from pytest_homeassistant.common import (
     async_fire_time_changed,
 )
 
+from custom_components.winix_purifiers.const import DEFAULT_SCAN_INTERVAL
+
 from .conftest import C545_ATTRIBUTES, entity_id, setup_integration, winix_device
 from .fake_winix import FakeWinix
 
@@ -190,7 +192,9 @@ async def test_poll_during_a_command_never_shows_a_half_applied_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Long mode-to-airflow delay so a poll is due while the command is between writes.
-    monkeypatch.setattr("custom_components.winix_purifiers.fan.COMMAND_DELAY_SECONDS", 60)
+    monkeypatch.setattr(
+        "custom_components.winix_purifiers.fan.COMMAND_DELAY_SECONDS", 2 * DEFAULT_SCAN_INTERVAL
+    )
     fake_winix.devices[DEVICE].attributes.update({"A03": "01", "A04": "01"})
     await setup_integration(hass, config_entry)
     shown: list[int | None] = []
@@ -207,11 +211,11 @@ async def test_poll_during_a_command_never_shows_a_half_applied_state(
         await asyncio.sleep(0)
 
     # The poll comes due between the mode and airflow writes and has to wait.
-    await tick(hass, freezer, 30)
+    await tick(hass, freezer, DEFAULT_SCAN_INTERVAL)
     assert fake_winix.writes == [(DEVICE, "A03", "02")]
     assert fake_winix.count(DEVICE, "connection") == polls_before
 
-    await tick(hass, freezer, 31)
+    await tick(hass, freezer, DEFAULT_SCAN_INTERVAL + 1)
     await command
     await hass.async_block_till_done()
 

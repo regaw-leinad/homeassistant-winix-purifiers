@@ -34,6 +34,10 @@ class WinixApiError(WinixError):
 class RateLimitError(WinixApiError):
     """Winix answered 403 or 429."""
 
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
 
 class UpstreamUnavailableError(WinixApiError):
     """Winix could not be reached or answered with a 5xx or malformed body."""

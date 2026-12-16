@@ -146,7 +146,7 @@ Otherwise it may be a session conflict. See the [alternate account FAQ](#do-i-ne
 
 ### How often does the integration poll for updates?
 
-By default, every 30 seconds. You can adjust this in the integration's options (**Settings > Devices & Services > Winix Air Purifiers > Configure**). The minimum is 15 seconds. Control commands (power, speed, etc.) use optimistic updates, so the UI reflects changes immediately.
+By default, every 90 seconds. You can adjust this in the integration's options (**Settings > Devices & Services > Winix Air Purifiers > Configure**). The minimum is 90 seconds, since Winix rate limits each purifier's status requests. Control commands (power, speed, etc.) use optimistic updates, so the UI reflects changes immediately.
 
 ## Acknowledgments
 

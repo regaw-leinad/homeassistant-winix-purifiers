@@ -157,5 +157,6 @@ class WinixFanSpeedSensor(WinixEntity, SensorEntity):
         if status.power != Power.ON:
             return None
         if status.airflow == Airflow.SLEEP:
-            return 0
+            # Sleep runs below Low, so show it at half of Low.
+            return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, Airflow.LOW) // 2
         return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, status.airflow)
