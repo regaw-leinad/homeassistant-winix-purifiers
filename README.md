@@ -28,7 +28,7 @@ Built by the maintainer of [homebridge-winix-purifiers](https://github.com/regaw
 ## Before you start
 
 > [!IMPORTANT]
-> **Use a separate Winix account for Home Assistant.** Winix allows one active session per account, so sharing one with the Winix app keeps logging you out. [Here's how to set one up.](docs/separate-winix-account.md)
+> **Use a separate Winix account for Home Assistant.** Winix allows one active session per account, so sharing one with the Winix app keeps logging you out. [Here's how to set one up.](https://github.com/regaw-leinad/homeassistant-winix-purifiers/blob/main/docs/separate-winix-account.md)
 
 ## Installation
 
