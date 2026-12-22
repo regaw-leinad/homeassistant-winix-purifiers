@@ -17,8 +17,10 @@ from homeassistant.core import callback
 from .api import InvalidCredentialsError, WinixAuth, WinixAuthError
 from .const import (
     CONF_FILTER_REPLACEMENT_THRESHOLD,
+    CONF_LIVE_UPDATES,
     CONF_SCAN_INTERVAL,
     DEFAULT_FILTER_REPLACEMENT_THRESHOLD,
+    DEFAULT_LIVE_UPDATES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     LOGGER,
@@ -50,6 +52,7 @@ OPTIONS_SCHEMA = probatio.Schema(
         probatio.Required(
             CONF_FILTER_REPLACEMENT_THRESHOLD, default=DEFAULT_FILTER_REPLACEMENT_THRESHOLD
         ): probatio.All(int, probatio.Range(min=0, max=100)),
+        probatio.Required(CONF_LIVE_UPDATES, default=DEFAULT_LIVE_UPDATES): bool,
     }
 )
 

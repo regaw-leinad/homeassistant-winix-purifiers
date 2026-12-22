@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+from collections.abc import Callable, Mapping
 from enum import StrEnum
 from typing import Any
 
@@ -14,6 +15,7 @@ from .const import (
     CONTROL_RETRY_DELAY_SECONDS,
     URL_DEVICE_CONNECTION,
     URL_DEVICE_CONTROL,
+    URL_DEVICE_REQUEST_STATUS,
     URL_DEVICE_STATUS,
 )
 from .device import (
@@ -69,26 +71,34 @@ class WinixDeviceClient:
         return self.parse_status(await self.get_raw_attributes())
 
     @classmethod
-    def parse_status(cls, attrs: dict[str, str]) -> DeviceStatus:
+    def parse_status(cls, attrs: Mapping[str, str]) -> DeviceStatus:
         """Build a DeviceStatus from raw status attributes."""
-        return DeviceStatus(
-            power=_enum(Power, attrs.get(Attribute.POWER), Power.OFF),
-            mode=_enum(Mode, attrs.get(Attribute.MODE), Mode.AUTO),
-            airflow=_enum(Airflow, attrs.get(Attribute.AIRFLOW), Airflow.LOW),
-            air_quality=cls._parse_air_quality(attrs),
-            plasmawave=_enum(Plasmawave, attrs.get(Attribute.PLASMAWAVE), Plasmawave.OFF),
-            filter_hours=cls._parse_int(attrs.get(Attribute.FILTER_HOURS), 0),
-            air_qvalue=cls._parse_int_optional(attrs.get(Attribute.AIR_QVALUE)),
-            ambient_light=cls._parse_int_optional(attrs.get(Attribute.AMBIENT_LIGHT)),
-            pm25=cls._parse_int_optional(attrs.get(Attribute.PM25)),
-            timer=cls._parse_int_optional(attrs.get(Attribute.TIMER)),
-            child_lock=attrs.get(Attribute.CHILD_LOCK),
-            brightness=attrs.get(Attribute.BRIGHTNESS),
-            pollution_lamp=attrs.get(Attribute.POLLUTION_LAMP),
-            uv=attrs.get(Attribute.UV),
-            filter_door=attrs.get(Attribute.FILTER_DOOR),
-            filter_detect=attrs.get(Attribute.FILTER_DETECT),
-        )
+        return DeviceStatus(**{**_STATUS_DEFAULTS, **cls.parse_status_fields(attrs)})
+
+    @classmethod
+    def parse_status_fields(cls, attrs: Mapping[str, str]) -> dict[str, Any]:
+        """The DeviceStatus fields these attributes carry, for reports that hold only a few."""
+        fields = {
+            name: parse(attrs[attribute])
+            for name, (attribute, parse) in _FIELD_PARSERS.items()
+            if attribute in attrs
+        }
+        if Attribute.AIR_QUALITY in attrs or Attribute.AQI in attrs:
+            fields["air_quality"] = cls._parse_air_quality(attrs)
+        return fields
+
+    async def request_status(self) -> None:
+        """Ask the purifier to send its status over the live connection.
+
+        Success only means Winix accepted the request.
+        """
+        data = await self._get(URL_DEVICE_REQUEST_STATUS.format(device_id=self._device_id))
+        result_message = data["headers"]["resultMessage"]
+        if _is_error(result_message):
+            raise WinixApiError(
+                f"Status request error: {result_message}",
+                result_message=result_message,
+            )
 
     async def get_raw_attributes(self) -> dict[str, str]:
         """Fetch the raw status attributes."""
@@ -204,9 +214,9 @@ class WinixDeviceClient:
         return result
 
     @staticmethod
-    def _parse_air_quality(attrs: dict[str, str]) -> AirQuality:
+    def _parse_air_quality(attrs: Mapping[str, str]) -> AirQuality:
         """Parse air quality from raw attribute, handling both enum and float values."""
-        raw = attrs.get(Attribute.AIR_QUALITY) or attrs.get(Attribute.AQI, "")
+        raw = attrs.get(Attribute.AIR_QUALITY) or attrs.get(Attribute.AQI) or ""
 
         # Direct enum match
         if raw in _AIR_QUALITY_VALUES:
@@ -226,23 +236,14 @@ class WinixDeviceClient:
             return AirQuality.FAIR
         return AirQuality.GOOD
 
-    @staticmethod
-    def _parse_int(value: str | None, default: int) -> int:
-        if not value:
-            return default
-        try:
-            return int(value)
-        except (ValueError, TypeError):
-            return default
 
-    @staticmethod
-    def _parse_int_optional(value: str | None) -> int | None:
-        if not value:
-            return None
-        try:
-            return int(value)
-        except (ValueError, TypeError):
-            return None
+def _int_or_none(value: str | None) -> int | None:
+    if not value:
+        return None
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        return None
 
 
 def _enum[E: StrEnum](cls: type[E], raw: str | None, default: E) -> E:
@@ -254,6 +255,34 @@ def _enum[E: StrEnum](cls: type[E], raw: str | None, default: E) -> E:
     except ValueError:
         _LOGGER.debug("client: unknown %s value %r, using %s", cls.__name__, raw, default)
         return default
+
+
+_STATUS_DEFAULTS: dict[str, Any] = {
+    "power": Power.OFF,
+    "mode": Mode.AUTO,
+    "airflow": Airflow.LOW,
+    "air_quality": AirQuality.GOOD,
+    "plasmawave": Plasmawave.OFF,
+    "filter_hours": 0,
+}
+
+_FIELD_PARSERS: dict[str, tuple[Attribute, Callable[[str], Any]]] = {
+    "power": (Attribute.POWER, lambda raw: _enum(Power, raw, Power.OFF)),
+    "mode": (Attribute.MODE, lambda raw: _enum(Mode, raw, Mode.AUTO)),
+    "airflow": (Attribute.AIRFLOW, lambda raw: _enum(Airflow, raw, Airflow.LOW)),
+    "plasmawave": (Attribute.PLASMAWAVE, lambda raw: _enum(Plasmawave, raw, Plasmawave.OFF)),
+    "filter_hours": (Attribute.FILTER_HOURS, lambda raw: _int_or_none(raw) or 0),
+    "air_qvalue": (Attribute.AIR_QVALUE, _int_or_none),
+    "ambient_light": (Attribute.AMBIENT_LIGHT, _int_or_none),
+    "pm25": (Attribute.PM25, _int_or_none),
+    "timer": (Attribute.TIMER, _int_or_none),
+    "child_lock": (Attribute.CHILD_LOCK, str),
+    "brightness": (Attribute.BRIGHTNESS, str),
+    "pollution_lamp": (Attribute.POLLUTION_LAMP, str),
+    "uv": (Attribute.UV, str),
+    "filter_door": (Attribute.FILTER_DOOR, str),
+    "filter_detect": (Attribute.FILTER_DETECT, str),
+}
 
 
 def _parse_retry_after(value: str | None) -> float | None:

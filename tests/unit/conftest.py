@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Generator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -15,10 +15,11 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.winix_purifiers.api import WinixAuthResponse, WinixDevice
+from custom_components.winix_purifiers.api import AwsCredentials, WinixAuthResponse, WinixDevice
 from custom_components.winix_purifiers.config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
-from custom_components.winix_purifiers.const import DOMAIN
+from custom_components.winix_purifiers.const import CONF_LIVE_UPDATES, DOMAIN
 
+from .fake_live import FakeLive
 from .fake_winix import FakeMobileApi, FakeWinix
 
 IDENTITY_ID = "us-east-1:identity-1"
@@ -67,6 +68,7 @@ def mock_account(account_devices: list[WinixDevice]) -> Generator[MagicMock]:
     account.identity_id = IDENTITY_ID
     account.auth = auth_response()
     account.get_devices = AsyncMock(side_effect=lambda: list(account_devices))
+    account.get_aws_credentials = AsyncMock(side_effect=aws_credentials)
     with patch(
         "custom_components.winix_purifiers.WinixAccount.from_existing_auth",
         AsyncMock(return_value=account),
@@ -74,8 +76,7 @@ def mock_account(account_devices: list[WinixDevice]) -> Generator[MagicMock]:
         yield account
 
 
-@pytest.fixture
-def config_entry() -> MockConfigEntry:
+def _entry(live_updates: bool) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         unique_id="user@example.com",
@@ -85,6 +86,45 @@ def config_entry() -> MockConfigEntry:
             CONF_USER_ID: "user-1",
             CONF_REFRESH_TOKEN: "refresh",
         },
+        options={CONF_LIVE_UPDATES: live_updates},
+    )
+
+
+@pytest.fixture
+def config_entry() -> MockConfigEntry:
+    """Polling only."""
+    return _entry(live_updates=False)
+
+
+@pytest.fixture
+def live_entry() -> MockConfigEntry:
+    return _entry(live_updates=True)
+
+
+@pytest.fixture
+def live(fake_winix: FakeWinix) -> Generator[FakeLive]:
+    """The live connection, with fake purifiers publishing to it."""
+    connection = FakeLive(IDENTITY_ID)
+    fake_winix.live = connection
+    with patch("custom_components.winix_purifiers.PahoMqttConnector", return_value=connection):
+        yield connection
+
+
+@pytest.fixture(autouse=True)
+def no_real_live_connection() -> Generator[None]:
+    with patch(
+        "custom_components.winix_purifiers.api.paho_connector.PahoMqttConnector.connect",
+        AsyncMock(side_effect=AssertionError("test opened a real MQTT connection")),
+    ):
+        yield
+
+
+def aws_credentials() -> AwsCredentials:
+    return AwsCredentials(
+        access_key_id="AKIDEXAMPLE",
+        secret_access_key="secret",
+        session_token="token",
+        expires_at=datetime(2027, 1, 1, tzinfo=UTC),
     )
 
 

@@ -25,7 +25,8 @@
 - **Ambient Light Sensor**: Light level reporting on supported models.
 - **Filter Life Tracking**: Filter life percentage with a replacement alert when it's time to change the filter.
 - **Model-Specific Features**: Brightness control, child lock, power-off timer, pollution lamp, and UV sterilization.
-- **Optimistic Updates**: UI reflects changes immediately without waiting for the next poll cycle.
+- **Live Updates**: Changes made on the purifier or in the Winix app show up within seconds over Winix's live connection, with polling as an automatic fallback.
+- **Optimistic Updates**: UI reflects your own changes immediately.
 - **Encrypted API Communication**: AES-256-CBC encryption for all sensitive API calls.
 - **Automatic Token Refresh**: Seamlessly refreshes authentication in the background.
 
@@ -140,13 +141,21 @@ To set this up:
 
 A device shows as unavailable when Winix reports it isn't connected, usually because it's unplugged or off Wi-Fi. The log says `<name> is not connected to Winix`. Check the device in the Winix app.
 
+If the log says `<name> is not answering live update requests` while the Winix app can still reach the purifier, turn off **Live updates** in the integration's options and open an issue with your model.
+
 Brief Winix outages don't make devices unavailable. They keep their last state, and the log shows one `Error fetching` line followed by `recovered`.
 
 Otherwise it may be a session conflict. See the [alternate account FAQ](#do-i-need-a-separate-winix-account) above. If you're already using a dedicated account, try removing and re-adding the integration to force a fresh login.
 
+### How quickly do changes show up?
+
+Right away. The integration keeps a live connection to Winix, the same one the Winix app uses, so a button pressed on the purifier or a change made in the app shows in Home Assistant within a second or two. It also asks each purifier for a full reading every 5 minutes to pick up slow sensor drift.
+
+If the live connection can't be reached or stays down for a couple of minutes, the integration falls back to polling and switches back on its own once the connection returns.
+
 ### How often does the integration poll for updates?
 
-By default, every 90 seconds. You can adjust this in the integration's options (**Settings > Devices & Services > Winix Air Purifiers > Configure**). The minimum is 90 seconds, since Winix rate limits each purifier's status requests. Control commands (power, speed, etc.) use optimistic updates, so the UI reflects changes immediately.
+Only while the live connection is down, or when **Live updates** is turned off in the integration's options (**Settings > Devices & Services > Winix Air Purifiers > Configure**). Polling runs every 90 seconds by default. You can raise the interval in the same options, but not lower it, since Winix rate limits each purifier's status requests.
 
 ## Acknowledgments
 

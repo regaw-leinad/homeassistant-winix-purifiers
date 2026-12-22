@@ -14,6 +14,14 @@ from .device import (
     Power,
     WinixDevice,
 )
+from .event_stream import MqttConnection, MqttConnector, WinixEventStream
+from .events import (
+    WinixAttributesEvent,
+    WinixEvent,
+    WinixEventApi,
+    WinixPresenceEvent,
+    parse_event,
+)
 from .exceptions import (
     InvalidCredentialsError,
     MobileSessionInvalidError,
@@ -25,17 +33,23 @@ from .exceptions import (
     WinixAuthError,
     WinixError,
 )
+from .iot_url import AwsCredentials
+from .paho_connector import PahoMqttConnector
 
 __all__ = [
     "Airflow",
     "AirQuality",
     "Attribute",
+    "AwsCredentials",
     "DeviceStatus",
     "InvalidCredentialsError",
     "MobileSessionInvalidError",
     "Mode",
     "ModelCapabilities",
+    "MqttConnection",
+    "MqttConnector",
     "NoDataError",
+    "PahoMqttConnector",
     "Plasmawave",
     "Power",
     "RateLimitError",
@@ -43,10 +57,16 @@ __all__ = [
     "UpstreamUnavailableError",
     "WinixAccount",
     "WinixApiError",
+    "WinixAttributesEvent",
     "WinixAuth",
     "WinixAuthError",
     "WinixAuthResponse",
     "WinixDevice",
     "WinixDeviceClient",
     "WinixError",
+    "WinixEvent",
+    "WinixEventApi",
+    "WinixEventStream",
+    "WinixPresenceEvent",
+    "parse_event",
 ]
