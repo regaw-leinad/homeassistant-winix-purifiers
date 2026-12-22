@@ -14,9 +14,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util.percentage import ordered_list_item_to_percentage
 
 from .api import Airflow, AirQuality, Power
-from .const import DOMAIN, MAX_FILTER_HOURS, ORDERED_AIRFLOW_SPEEDS
+from .const import DOMAIN, ORDERED_AIRFLOW_SPEEDS
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
+from .filter_life import filter_life_percent
 
 # Fallback AQI values when the device doesn't report a raw qvalue (S08).
 # Maps the discrete A05/S07 level to an approximate EPA AQI value.
@@ -131,11 +132,8 @@ class WinixFilterLifeSensor(WinixEntity, SensorEntity):
 
     @property
     def native_value(self) -> int:
-        hours = self.device_data.status.filter_hours
-        if hours <= 0:
-            return 100
-        remaining = max(MAX_FILTER_HOURS - hours, 0)
-        return round((remaining / MAX_FILTER_HOURS) * 100)
+        data = self.device_data
+        return filter_life_percent(data.info, data.status.filter_hours)
 
 
 class WinixFanSpeedSensor(WinixEntity, SensorEntity):

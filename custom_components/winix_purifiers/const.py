@@ -42,5 +42,4 @@ COMMAND_DELAY_SECONDS = 1.5  # Delay between mode and airflow commands
 COMMAND_SETTLE_SECONDS = 2.5
 
 # Filter
-MAX_FILTER_HOURS = 6480
 DEFAULT_FILTER_REPLACEMENT_THRESHOLD = 10  # percent

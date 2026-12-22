@@ -94,6 +94,9 @@ class WinixDevice:
     device_loc_code: str = ""
     filter_replace_date: str = ""
     filter_alarm_month: str | None = None
+    # Months
+    model_filter_max_period: str | None = None
+    user_filter_max_period: str | None = None
 
 
 @dataclass

@@ -164,6 +164,8 @@ class WinixAccount:
                     device_loc_code=raw.get("deviceLocCode", ""),
                     filter_replace_date=raw.get("filterReplaceDate", ""),
                     filter_alarm_month=raw.get("filterAlarmMonth"),
+                    model_filter_max_period=raw.get("modelFilterMaxPeriod"),
+                    user_filter_max_period=raw.get("userFilterMaxPeriod"),
                 )
             )
 
