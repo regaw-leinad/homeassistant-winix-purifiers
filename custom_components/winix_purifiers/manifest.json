@@ -1,21 +1,25 @@
 {
   "domain": "winix_purifiers",
   "name": "Winix Air Purifiers",
-  "integration_type": "hub",
-  "config_flow": true,
-  "iot_class": "cloud_polling",
-  "version": "2026.12.6",
+  "categories": [
+    "climate.air_purifiers_humidifiers",
+    "sensors.air_quality"
+  ],
   "codeowners": [
     "@regaw-leinad"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/regaw-leinad/homeassistant-winix-purifiers",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/regaw-leinad/homeassistant-winix-purifiers/issues",
+  "loggers": [
+    "winix_purifiers"
   ],
   "requirements": [
     "warrant-lite>=1.0.4",
     "boto3>=1.26.0",
     "python-jose>=3.3.0"
   ],
-  "documentation": "https://github.com/regaw-leinad/homeassistant-winix-purifiers",
-  "issue_tracker": "https://github.com/regaw-leinad/homeassistant-winix-purifiers/issues",
-  "loggers": [
-    "winix_purifiers"
-  ]
+  "version": "2026.12.6"
 }
