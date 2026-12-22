@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/regaw-leinad/homeassistant-winix-purifiers#troubleshooting
+    about: Common problems and how to fix them

@@ -1,0 +1,65 @@
+name: Bug report
+description: Something isn't working the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [Troubleshooting](https://github.com/regaw-leinad/homeassistant-winix-purifiers#troubleshooting) first.
+
+        Remove passwords, tokens, your email and device IDs from anything you paste. [Reporting a bug](https://github.com/regaw-leinad/homeassistant-winix-purifiers/blob/main/docs/reporting-a-bug.md) shows where to find everything below.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead. Say when it started if you know, such as after an update.
+    validations:
+      required: true
+  - type: input
+    id: integration-version
+    attributes:
+      label: Integration version
+      description: Shown on the integration's page under Settings, Devices & services.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Purifier model
+      description: Every model affected, as shown on the device page in Home Assistant or in the Winix app.
+      placeholder: C545, Tower XQ
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Home Assistant log lines from around the problem, with debug logging on if you can. Paste them as text, not a screenshot.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: separate-account
+    attributes:
+      label: Does Home Assistant use its own Winix account?
+      description: One that is not signed in to the Winix app on any phone.
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: live-updates
+    attributes:
+      label: Live updates
+      description: The Live updates option in the integration's options.
+      options:
+        - "On"
+        - "Off"
+        - Not sure
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      description: Under Settings, About.
