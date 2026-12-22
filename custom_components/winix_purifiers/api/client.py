@@ -161,7 +161,7 @@ class WinixDeviceClient:
         await self._set_attribute(Attribute.POLLUTION_LAMP, value)
 
     async def set_uv(self, value: str) -> None:
-        """Set UV sterilization."""
+        """Set UV."""
         _LOGGER.debug("client:set_uv(%s) device=%s", value, self._device_id)
         await self._set_attribute(Attribute.UV, value)
 
