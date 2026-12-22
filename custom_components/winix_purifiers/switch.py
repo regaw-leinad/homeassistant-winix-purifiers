@@ -150,7 +150,7 @@ class WinixPollutionLampSwitch(WinixEntity, SwitchEntity):
 
 
 class WinixUVSwitch(WinixEntity, SwitchEntity):
-    """UV sterilization toggle."""
+    """UV toggle."""
 
     _attr_translation_key = "uv"
 
