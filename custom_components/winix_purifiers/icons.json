@@ -12,6 +12,12 @@
       "fan_speed": {
         "default": "mdi:fan"
       },
+      "purification_index": {
+        "default": "mdi:air-purifier"
+      },
+      "fan_rpm": {
+        "default": "mdi:fan-chevron-up"
+      },
       "mode": {
         "default": "mdi:fan-auto",
         "state": {
