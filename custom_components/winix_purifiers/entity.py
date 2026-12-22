@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import Power
 from .const import DOMAIN
 
 if TYPE_CHECKING:
@@ -34,6 +36,13 @@ class WinixEntity(CoordinatorEntity["WinixDeviceCoordinator"]):
     @property
     def device_data(self) -> WinixDeviceData:
         return self.coordinator.data
+
+    def require_on(self, setting: str) -> None:
+        """Like the Winix app, some settings can't be changed while the purifier is off."""
+        if self.device_data.status.power == Power.ON:
+            return
+        name = self.device_data.info.device_alias
+        raise ServiceValidationError(f"Turn on {name} to change its {setting}")
 
     @property
     def available(self) -> bool:
