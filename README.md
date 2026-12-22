@@ -28,13 +28,7 @@ Built by the maintainer of [homebridge-winix-purifiers](https://github.com/regaw
 ## Before you start
 
 > [!IMPORTANT]
-> **Use a separate Winix account for Home Assistant.** Winix allows one active session per account, so sharing an account between the Winix app and Home Assistant keeps logging one of them out.
->
-> 1. Create a second Winix account with a different email.
-> 2. In the Winix app, share your purifiers from your main account to the new one.
-> 3. Use the new account when you set up this integration.
->
-> It's a tedious one-time step, and it saves you from fixing logins over and over.
+> **Use a separate Winix account for Home Assistant.** Winix allows one active session per account, so sharing one with the Winix app keeps logging you out. [Here's how to set one up.](docs/separate-winix-account.md)
 
 ## Installation
 
