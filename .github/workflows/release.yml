@@ -1,11 +1,7 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "custom_components/**"
-      - "hacs.json"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,6 +12,7 @@ concurrency:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
