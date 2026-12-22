@@ -29,21 +29,24 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics for a config entry."""
     coordinators: dict[str, WinixDeviceCoordinator] = hass.data[DOMAIN][entry.entry_id]
 
-    devices_data = {}
-    for device_id, coordinator in coordinators.items():
+    # A list, not keyed by device ID: redaction does not cover keys.
+    devices_data = []
+    for coordinator in coordinators.values():
         device_data = coordinator.data
-        devices_data[device_id] = {
-            "model": device_data.info.model_name,
-            "alias": device_data.info.device_alias,
-            "mac": device_data.info.mac,
-            "mcu_ver": device_data.info.mcu_ver,
-            "model_filter_max_period": device_data.info.model_filter_max_period,
-            "user_filter_max_period": device_data.info.user_filter_max_period,
-            "reported_attributes": sorted(device_data.capabilities.available_attributes),
-            "status": asdict(device_data.status),
-            "reachable": device_data.reachable,
-            "has_received_data": device_data.has_received_data,
-        }
+        devices_data.append(
+            {
+                "model": device_data.info.model_name,
+                "alias": device_data.info.device_alias,
+                "mac": device_data.info.mac,
+                "mcu_ver": device_data.info.mcu_ver,
+                "model_filter_max_period": device_data.info.model_filter_max_period,
+                "user_filter_max_period": device_data.info.user_filter_max_period,
+                "reported_attributes": sorted(device_data.capabilities.available_attributes),
+                "status": asdict(device_data.status),
+                "reachable": device_data.reachable,
+                "has_received_data": device_data.has_received_data,
+            }
+        )
 
     return async_redact_data(
         {
