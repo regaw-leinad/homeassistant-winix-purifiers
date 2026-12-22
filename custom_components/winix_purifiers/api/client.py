@@ -214,7 +214,7 @@ class WinixDeviceClient:
         return result
 
     @staticmethod
-    def _parse_air_quality(attrs: Mapping[str, str]) -> AirQuality:
+    def _parse_air_quality(attrs: Mapping[str, str]) -> AirQuality | None:
         """Parse air quality from raw attribute, handling both enum and float values."""
         raw = attrs.get(Attribute.AIR_QUALITY) or attrs.get(Attribute.AQI) or ""
 
@@ -226,7 +226,7 @@ class WinixDeviceClient:
         try:
             quality = float(raw)
         except (ValueError, TypeError):
-            return AirQuality.GOOD
+            return None
 
         if quality >= 3.1:
             return AirQuality.VERY_POOR
@@ -261,7 +261,6 @@ _STATUS_DEFAULTS: dict[str, Any] = {
     "power": Power.OFF,
     "mode": Mode.AUTO,
     "airflow": Airflow.LOW,
-    "air_quality": AirQuality.GOOD,
     "plasmawave": Plasmawave.OFF,
     "filter_hours": 0,
 }
@@ -274,7 +273,12 @@ _FIELD_PARSERS: dict[str, tuple[Attribute, Callable[[str], Any]]] = {
     "filter_hours": (Attribute.FILTER_HOURS, lambda raw: _int_or_none(raw) or 0),
     "air_qvalue": (Attribute.AIR_QVALUE, _int_or_none),
     "ambient_light": (Attribute.AMBIENT_LIGHT, _int_or_none),
+    "pm1": (Attribute.PM1, _int_or_none),
     "pm25": (Attribute.PM25, _int_or_none),
+    "pm10": (Attribute.PM10, str),
+    "co2": (Attribute.CO2, _int_or_none),
+    "fan_rpm": (Attribute.FAN_RPM, _int_or_none),
+    "purification_index": (Attribute.PURIFICATION_INDEX, _int_or_none),
     "timer": (Attribute.TIMER, _int_or_none),
     "child_lock": (Attribute.CHILD_LOCK, str),
     "brightness": (Attribute.BRIGHTNESS, str),

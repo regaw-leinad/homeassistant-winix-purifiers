@@ -74,11 +74,15 @@ Each purifier becomes a device with these entities. The ones marked *model-depen
 | Fan | Control | Power, four speeds (Low, Medium, High, Turbo), Auto and Sleep presets |
 | PlasmaWave | Control | On/off, independent of fan mode |
 | Air Quality | Sensor | AQI value (25 Good, 75 Fair, 150 Poor, 200 Very Poor) |
-| PM2.5 | Sensor | µg/m³, *model-dependent* |
+| PM1, PM2.5, PM10 | Sensor | µg/m³, *model-dependent* |
+| Carbon Dioxide | Sensor | ppm, *model-dependent* |
+| Air Purification Index | Sensor | Percent, *model-dependent* |
 | Ambient Light | Sensor | Lux, *model-dependent* |
-| Filter Life | Diagnostic | Percent remaining |
+| Filter Life | Diagnostic | Percent remaining, from the filter period Winix reports for the purifier |
 | Filter Replacement | Diagnostic | Problem alert when filter life drops below your threshold |
 | Fan Speed | Diagnostic | Current speed as a percentage, for graphing |
+| Mode | Diagnostic | Auto, Manual or Sleep, so mode changes show in history |
+| Fan RPM | Diagnostic | *Model-dependent* |
 | Filter Door, Filter Missing | Diagnostic | *Model-dependent* |
 | Display Brightness | Configuration | Off, Low, Medium, High, *model-dependent* |
 | Child Lock | Configuration | *Model-dependent* |

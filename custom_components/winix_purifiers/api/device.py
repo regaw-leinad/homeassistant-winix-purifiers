@@ -22,10 +22,15 @@ class Attribute(StrEnum):
     TIMER = "A15"
     BRIGHTNESS = "A16"
     FILTER_HOURS = "A21"
+    PM1 = "S02"
     PM25 = "S04"
+    PM10 = "S06"
     AIR_QUALITY = "S07"
     AIR_QVALUE = "S08"
     AMBIENT_LIGHT = "S14"
+    FAN_RPM = "S15"
+    CO2 = "S17"
+    PURIFICATION_INDEX = "S18"
 
 
 class Power(StrEnum):
@@ -65,13 +70,19 @@ class DeviceStatus:
     power: Power
     mode: Mode
     airflow: Airflow
-    air_quality: AirQuality
     plasmawave: Plasmawave
     filter_hours: int
+    air_quality: AirQuality | None = None
     air_qvalue: int | None = None
     # Model-dependent fields
     ambient_light: int | None = None
+    pm1: int | None = None
     pm25: int | None = None
+    # As sent: a µg/m³ number on some models, a level code like "02" on others.
+    pm10: str | None = None
+    co2: int | None = None
+    fan_rpm: int | None = None
+    purification_index: int | None = None
     timer: int | None = None
     child_lock: str | None = None
     brightness: str | None = None
@@ -94,6 +105,9 @@ class WinixDevice:
     device_loc_code: str = ""
     filter_replace_date: str = ""
     filter_alarm_month: str | None = None
+    # Months
+    model_filter_max_period: str | None = None
+    user_filter_max_period: str | None = None
 
 
 @dataclass
@@ -102,6 +116,9 @@ class ModelCapabilities:
 
     model_name: str
     available_attributes: set[str] = field(default_factory=set)
+
+    def reports(self, attribute: Attribute) -> bool:
+        return attribute in self.available_attributes
 
     @property
     def has_plasmawave(self) -> bool:

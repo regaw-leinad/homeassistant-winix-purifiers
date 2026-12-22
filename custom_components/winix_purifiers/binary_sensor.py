@@ -15,10 +15,10 @@ from .const import (
     CONF_FILTER_REPLACEMENT_THRESHOLD,
     DEFAULT_FILTER_REPLACEMENT_THRESHOLD,
     DOMAIN,
-    MAX_FILTER_HOURS,
 )
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
+from .filter_life import filter_life_percent
 
 
 async def async_setup_entry(
@@ -65,12 +65,8 @@ class WinixFilterReplacementSensor(WinixEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        hours = self.device_data.status.filter_hours
-        if hours <= 0:
-            return False
-        remaining = max(MAX_FILTER_HOURS - hours, 0)
-        percentage = round((remaining / MAX_FILTER_HOURS) * 100)
-        return percentage <= self._threshold
+        data = self.device_data
+        return filter_life_percent(data.info, data.status.filter_hours) <= self._threshold
 
 
 class WinixFilterDoorSensor(WinixEntity, BinarySensorEntity):

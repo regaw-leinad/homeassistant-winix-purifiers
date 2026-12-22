@@ -71,6 +71,29 @@
       },
       "fan_speed": {
         "name": "Fan speed"
+      },
+      "pm1": {
+        "name": "PM1"
+      },
+      "pm10": {
+        "name": "PM10"
+      },
+      "co2": {
+        "name": "Carbon dioxide"
+      },
+      "purification_index": {
+        "name": "Air purification index"
+      },
+      "fan_rpm": {
+        "name": "Fan RPM"
+      },
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manual",
+          "sleep": "Sleep"
+        }
       }
     },
     "binary_sensor": {

@@ -15,7 +15,6 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import (
     Airflow,
-    AirQuality,
     DeviceStatus,
     InvalidCredentialsError,
     MobileSessionInvalidError,
@@ -109,7 +108,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 power=Power.OFF,
                 mode=Mode.AUTO,
                 airflow=Airflow.LOW,
-                air_quality=AirQuality.GOOD,
                 plasmawave=Plasmawave.OFF,
                 filter_hours=0,
             ),
