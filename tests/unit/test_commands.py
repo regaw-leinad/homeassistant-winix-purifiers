@@ -210,16 +210,15 @@ async def test_poll_during_a_command_never_shows_a_half_applied_state(
     while not fake_winix.writes:
         await asyncio.sleep(0)
 
-    # The poll comes due between the mode and airflow writes and has to wait.
+    # The poll lands between the mode and airflow writes, reading manual at the old speed.
     await tick(hass, freezer, DEFAULT_SCAN_INTERVAL)
     assert fake_winix.writes == [(DEVICE, "A03", "02")]
-    assert fake_winix.count(DEVICE, "connection") == polls_before
+    assert fake_winix.count(DEVICE, "connection") == polls_before + 1
 
     await tick(hass, freezer, DEFAULT_SCAN_INTERVAL + 1)
     await command
     await hass.async_block_till_done()
 
-    assert fake_winix.count(DEVICE, "connection") == polls_before + 1
     assert shown and set(shown) == {75}
     assert_shows_device(hass, fake_winix)
 

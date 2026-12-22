@@ -11,6 +11,10 @@ COGNITO_REGION = "us-east-1"
 # device control URLs as of v1.5.7.
 COGNITO_IDENTITY_POOL_ID = "us-east-1:84008e15-d6af-4698-8646-66d05c1abe8b"
 
+# AWS IoT broker for live status (from Winix Smart v1.6.8 APK).
+IOT_HOST = "aw8th5c7y0s10-ats.iot.us-east-1.amazonaws.com"
+IOT_REGION = "us-east-1"
+
 # AES-256-CBC encryption (from Winix Smart v1.5.6 APK native library libnative-lib.so)
 AES_KEY = bytes.fromhex("84be38f854e320dd4a0a8c7fe0f3a9b84c288445916933fc222465bbd5a518d0")
 AES_IV = bytes.fromhex("dfd55f316e72e97b905f8739005c99a7")
@@ -33,6 +37,8 @@ URL_GET_DEVICE_INFO_LIST = "https://us.mobile.winix-iot.com/getDeviceInfoList"
 # Control URL requires the user's Cognito identityId as of v1.5.7 (replaces hardcoded A211 segment).
 URL_DEVICE_STATUS = "https://us.api.winix-iot.com/common/event/sttus/devices/{device_id}"
 URL_DEVICE_CONNECTION = "https://us.api.winix-iot.com/common/event/connsttus/devices/{device_id}"
+# Asks the purifier to send its full status over the live connection.
+URL_DEVICE_REQUEST_STATUS = "https://us.api.winix-iot.com/common/event/reqsttus/devices/{device_id}"
 URL_DEVICE_CONTROL = (
     "https://us.api.winix-iot.com/common/control/devices/{device_id}"
     "/{identity_id}/{attribute}:{value}"

@@ -1,4 +1,4 @@
-"""Per-device data coordinator for Winix Purifiers."""
+"""Per-device state and commands for Winix Purifiers."""
 
 from __future__ import annotations
 
@@ -6,33 +6,26 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from homeassistant.util import dt as dt_util
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .api import (
     DeviceStatus,
     ModelCapabilities,
-    NoDataError,
     RateLimitError,
     UpstreamUnavailableError,
     WinixApiError,
     WinixDevice,
     WinixDeviceClient,
 )
-from .const import (
-    DEFAULT_SCAN_INTERVAL,
-    DOMAIN,
-    RATE_LIMIT_MARGIN_SECONDS,
-    RATE_LIMIT_PAUSE_SECONDS,
-    UNREACHABLE_THRESHOLD,
-)
+from .command_hold import CommandHold
+from .const import COMMAND_SETTLE_SECONDS, DOMAIN
+from .status import StatusReport, StatusSource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,13 +38,12 @@ class WinixDeviceData:
     status: DeviceStatus
     capabilities: ModelCapabilities
     client: WinixDeviceClient
-    connected: bool | None = None
-    consecutive_failures: int = 0
+    reachable: bool | None = None
     has_received_data: bool = False
 
 
 class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
-    """Coordinator that polls a single Winix device independently."""
+    """Holds one device's state as its status source reports it, and sends its commands."""
 
     config_entry: ConfigEntry
 
@@ -60,85 +52,57 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         hass: HomeAssistant,
         entry: ConfigEntry,
         device_data: WinixDeviceData,
-        scan_interval: int = DEFAULT_SCAN_INTERVAL,
+        source: StatusSource,
     ) -> None:
-        name = device_data.info.device_alias
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
-            name=f"{DOMAIN}_{name}",
-            update_interval=timedelta(seconds=scan_interval),
+            name=f"{DOMAIN}_{device_data.info.device_alias}_state",
         )
-        self._device_data = device_data
-        # Polls wait for in-flight commands so they never show a half-applied sequence.
+        self._source = source
         self._lock = asyncio.Lock()
-        self._paused_until: datetime | None = None
-        # Set before the first poll so entities can be built even if that poll fails.
+        self._hold = CommandHold(COMMAND_SETTLE_SECONDS)
+        # Reports wait for in-flight commands so they never show a half-applied sequence.
+        self._waiting_reports: list[StatusReport] = []
+        # Set before the first report so entities can be built even if none arrives.
         self.data = device_data
 
     @property
     def device_id(self) -> str:
-        return self._device_data.info.device_id
-
-    async def _async_update_data(self) -> WinixDeviceData:
-        """Poll this device for current status."""
-        data = self._device_data
-        if remaining := self._pause_remaining():
-            raise UpdateFailed(
-                f"rate limited by Winix, retrying in {remaining:.0f}s", retry_after=remaining
-            )
-
-        try:
-            async with self._lock:
-                connected = await data.client.is_connected()
-                if connected:
-                    attrs = await data.client.get_raw_attributes()
-                    data.status = data.client.parse_status(attrs)
-                    if not data.capabilities.available_attributes:
-                        data.capabilities.available_attributes = set(attrs)
-        except RateLimitError as err:
-            pause = (err.retry_after or RATE_LIMIT_PAUSE_SECONDS) + RATE_LIMIT_MARGIN_SECONDS
-            self._paused_until = dt_util.utcnow() + timedelta(seconds=pause)
-            raise UpdateFailed(f"rate limited by Winix: {err}", retry_after=pause) from err
-        except (UpstreamUnavailableError, NoDataError) as err:
-            # Winix-side hiccup: keep last-known state and stay available.
-            raise UpdateFailed(f"Winix unavailable: {type(err).__name__}: {err}") from err
-        except WinixApiError as err:
-            data.consecutive_failures += 1
-            raise UpdateFailed(str(err)) from err
-        except Exception:
-            data.consecutive_failures += 1
-            raise
-
-        data.consecutive_failures = 0
-        self._set_connected(connected)
-        if connected:
-            data.has_received_data = True
-        return data
-
-    def _pause_remaining(self) -> float:
-        if self._paused_until is None:
-            return 0
-        return max(0, (self._paused_until - dt_util.utcnow()).total_seconds())
+        return self.data.info.device_id
 
     @callback
-    def _async_refresh_finished(self) -> None:
-        # HA skips listeners on repeat failures, but availability flips at the threshold.
-        if self._device_data.consecutive_failures == UNREACHABLE_THRESHOLD:
-            self.async_update_listeners()
-
-    def _set_connected(self, connected: bool) -> None:
-        data = self._device_data
-        if connected == data.connected:
+    def on_status(self, report: StatusReport) -> None:
+        if self._lock.locked():
+            self._waiting_reports.append(report)
             return
-        if not connected:
-            _LOGGER.warning(
-                "%s is not connected to Winix (unplugged or offline)", data.info.device_alias
-            )
-        elif data.connected is False:
-            _LOGGER.info("%s reconnected to Winix", data.info.device_alias)
-        data.connected = connected
+        self._apply(report)
+        self.async_set_updated_data(self.data)
+
+    @callback
+    def on_reachable(self, reachable: bool) -> None:
+        if reachable == self.data.reachable:
+            return
+        self.data.reachable = reachable
+        self.async_update_listeners()
+
+    async def _async_update_data(self) -> WinixDeviceData:
+        self._source.refresh(self.device_id)
+        return self.data
+
+    def _apply(self, report: StatusReport) -> None:
+        data = self.data
+        fields = data.client.parse_status_fields(report.attributes)
+        for name, value in self._hold.accept(fields).items():
+            setattr(data.status, name, value)
+
+        data.reachable = True
+        if not report.complete:
+            return
+        data.has_received_data = True
+        if not data.capabilities.available_attributes:
+            data.capabilities.available_attributes = set(report.attributes)
 
     @asynccontextmanager
     async def async_command(
@@ -150,7 +114,8 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         so a failure partway shows what the device actually accepted.
         """
         async with self._lock:
-            data = self._device_data
+            data = self.data
+            before = replace(data.status)
             confirmed = replace(data.status)
             optimistic(data.status)
             self.async_set_updated_data(data)
@@ -160,7 +125,10 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
                 raise HomeAssistantError(_command_error(data.info.device_alias, err)) from err
             finally:
                 data.status = confirmed
+                self._hold.hold(_changes(before, confirmed))
+                self._apply_waiting_reports()
                 self.async_set_updated_data(data)
+                self._source.refresh(self.device_id)
 
     async def async_send_command(
         self,
@@ -171,6 +139,16 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         async with self.async_command(apply) as confirmed:
             await command()
             apply(confirmed)
+
+    def _apply_waiting_reports(self) -> None:
+        reports, self._waiting_reports = self._waiting_reports, []
+        for report in reports:
+            self._apply(report)
+
+
+def _changes(before: DeviceStatus, after: DeviceStatus) -> dict[str, Any]:
+    previous = asdict(before)
+    return {name: value for name, value in asdict(after).items() if value != previous[name]}
 
 
 def _command_error(name: str, err: WinixApiError) -> str:

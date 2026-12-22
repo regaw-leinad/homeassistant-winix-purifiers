@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, UNREACHABLE_THRESHOLD
+from .const import DOMAIN
 
 if TYPE_CHECKING:
     from .coordinator import WinixDeviceCoordinator, WinixDeviceData
@@ -38,8 +38,4 @@ class WinixEntity(CoordinatorEntity["WinixDeviceCoordinator"]):
     @property
     def available(self) -> bool:
         data = self.device_data
-        return (
-            data.has_received_data
-            and bool(data.connected)
-            and data.consecutive_failures < UNREACHABLE_THRESHOLD
-        )
+        return data.has_received_data and bool(data.reachable)

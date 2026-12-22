@@ -32,7 +32,11 @@
       "init": {
         "data": {
           "scan_interval": "Poll interval (seconds)",
-          "filter_replacement_threshold": "Filter replacement alert threshold (%)"
+          "filter_replacement_threshold": "Filter replacement alert threshold (%)",
+          "live_updates": "Live updates"
+        },
+        "data_description": {
+          "live_updates": "Listen for changes from Winix as they happen. Polling takes over if the live connection drops."
         }
       }
     }

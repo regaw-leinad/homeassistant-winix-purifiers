@@ -11,7 +11,7 @@
   "config_flow": true,
   "documentation": "https://github.com/regaw-leinad/homeassistant-winix-purifiers",
   "integration_type": "hub",
-  "iot_class": "cloud_polling",
+  "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/regaw-leinad/homeassistant-winix-purifiers/issues",
   "loggers": [
     "winix_purifiers"
@@ -19,7 +19,8 @@
   "requirements": [
     "warrant-lite>=1.0.4",
     "boto3>=1.26.0",
-    "python-jose>=3.3.0"
+    "python-jose>=3.3.0",
+    "paho-mqtt>=2.1.0"
   ],
   "version": "2026.12.7"
 }

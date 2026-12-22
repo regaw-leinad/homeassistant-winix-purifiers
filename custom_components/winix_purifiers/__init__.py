@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import timedelta
+from uuid import uuid4
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant, callback
@@ -17,6 +21,7 @@ from .api import (
     MobileSessionInvalidError,
     Mode,
     ModelCapabilities,
+    PahoMqttConnector,
     Plasmawave,
     Power,
     RefreshTokenExpiredError,
@@ -24,10 +29,29 @@ from .api import (
     WinixDevice,
     WinixDeviceClient,
     WinixError,
+    WinixEventStream,
 )
 from .config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN, LOGGER, MIN_SCAN_INTERVAL
+from .const import (
+    CONF_CLIENT_INSTANCE_ID,
+    CONF_LIVE_UPDATES,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_LIVE_UPDATES,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    LOGGER,
+    MIN_SCAN_INTERVAL,
+)
 from .coordinator import WinixDeviceCoordinator, WinixDeviceData
+from .status import (
+    FailoverSettings,
+    FailoverStatusSource,
+    LiveSettings,
+    LiveStatusSource,
+    PollingStatusSource,
+    StatusSource,
+    WatchedDevice,
+)
 
 PLATFORMS = [
     Platform.FAN,
@@ -70,15 +94,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             **entry.data,
             CONF_REFRESH_TOKEN: new_auth.refresh_token,
             CONF_USER_ID: new_auth.user_id,
+            CONF_CLIENT_INSTANCE_ID: entry.data.get(CONF_CLIENT_INSTANCE_ID) or uuid4().hex,
         },
     )
 
     identity_id = account.identity_id
-    scan_interval = max(
-        entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL), MIN_SCAN_INTERVAL
-    )
+    source = _create_status_source(hass, entry, account)
 
-    # Create a per-device coordinator for each device
     coordinators: dict[str, WinixDeviceCoordinator] = {}
     for device in devices:
         device_data = WinixDeviceData(
@@ -95,11 +117,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             client=WinixDeviceClient(session, device.device_id, identity_id),
         )
 
-        coordinator = WinixDeviceCoordinator(hass, entry, device_data, scan_interval)
-        # Not first_refresh: one device's Winix hiccup shouldn't hold back setup of the others.
-        # A successful poll also records which model-specific entities the device supports.
-        await coordinator.async_refresh()
-        coordinators[device.device_id] = coordinator
+        coordinators[device.device_id] = WinixDeviceCoordinator(hass, entry, device_data, source)
+
+    entry.async_on_unload(source.stop)
+    await source.start(lambda available: LOGGER.debug("init: status available=%s", available))
+    # The first full report also records which model-specific entities a device supports.
+    await asyncio.gather(
+        *(
+            source.watch(WatchedDevice(c.data.info.device_alias, c.data.client, c))
+            for c in coordinators.values()
+        )
+    )
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinators
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -109,6 +137,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _reload_when_capabilities_known(hass, entry, coordinator)
 
     return True
+
+
+def _create_status_source(
+    hass: HomeAssistant, entry: ConfigEntry, account: WinixAccount
+) -> StatusSource:
+    scan_interval = max(
+        entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL), MIN_SCAN_INTERVAL
+    )
+    polling = PollingStatusSource(hass, entry, timedelta(seconds=scan_interval))
+    if not entry.options.get(CONF_LIVE_UPDATES, DEFAULT_LIVE_UPDATES):
+        return polling
+
+    stream = WinixEventStream(account, PahoMqttConnector(), entry.data[CONF_CLIENT_INSTANCE_ID])
+    live = LiveStatusSource(hass, entry, stream, LiveSettings())
+    return FailoverStatusSource(hass, entry, [live, polling], FailoverSettings())
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -183,7 +226,7 @@ async def _get_devices(account: WinixAccount) -> list[WinixDevice]:
 def _reload_when_capabilities_known(
     hass: HomeAssistant, entry: ConfigEntry, coordinator: WinixDeviceCoordinator
 ) -> None:
-    """Model-specific entities need one successful poll; reload once a late device answers."""
+    """Model-specific entities need one full reading; reload once a late device answers."""
     reloading = False
 
     @callback

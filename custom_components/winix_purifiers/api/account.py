@@ -35,6 +35,7 @@ from .crypto import decrypt, encrypt
 from .device import WinixDevice
 from .exceptions import MobileSessionInvalidError, UpstreamUnavailableError, WinixApiError
 from .http import post_binary
+from .iot_url import AwsCredentials
 
 _COGNITO_LOGINS_PROVIDER = f"cognito-idp.{COGNITO_REGION}.amazonaws.com/{COGNITO_USER_POOL_ID}"
 
@@ -167,6 +168,39 @@ class WinixAccount:
             )
 
         return devices
+
+    async def get_aws_credentials(self) -> AwsCredentials:
+        """Short-lived AWS credentials for the live connection."""
+        await self._get_access_token()
+        response = await self._run_auth(
+            self._get_aws_credentials_sync, self.identity_id, self._auth.id_token
+        )
+        credentials = response.get("Credentials") or {}
+        try:
+            return AwsCredentials(
+                access_key_id=credentials["AccessKeyId"],
+                secret_access_key=credentials["SecretKey"],
+                session_token=credentials["SessionToken"],
+                expires_at=credentials["Expiration"],
+            )
+        except KeyError as err:
+            raise WinixApiError(
+                "Cognito GetCredentialsForIdentity returned incomplete credentials"
+            ) from err
+
+    @staticmethod
+    def _get_aws_credentials_sync(identity_id: str, id_token: str) -> dict[str, Any]:
+        """Blocking call to Cognito Identity GetCredentialsForIdentity; run via executor."""
+        client = boto3.client(
+            "cognito-identity",
+            region_name=COGNITO_REGION,
+            config=BotoConfig(signature_version=UNSIGNED),
+        )
+        response: dict[str, Any] = client.get_credentials_for_identity(
+            IdentityId=identity_id,
+            Logins={_COGNITO_LOGINS_PROVIDER: id_token},
+        )
+        return response
 
     async def _get_access_token(self) -> str:
         """Get a valid access token, refreshing if expired."""

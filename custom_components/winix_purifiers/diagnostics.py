@@ -17,6 +17,7 @@ REDACT_KEYS = {
     "refresh_token",
     "user_id",
     "access_token",
+    "client_instance_id",
     "mac",
 }
 
@@ -53,8 +54,7 @@ async def async_get_config_entry_diagnostics(
                 "ambient_light": device_data.status.ambient_light,
                 "pm25": device_data.status.pm25,
             },
-            "connected": device_data.connected,
-            "consecutive_failures": device_data.consecutive_failures,
+            "reachable": device_data.reachable,
             "has_received_data": device_data.has_received_data,
         }
 

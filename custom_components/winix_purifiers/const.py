@@ -11,6 +11,10 @@ LOGGER = logging.getLogger(__package__)
 
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_FILTER_REPLACEMENT_THRESHOLD = "filter_replacement_threshold"
+CONF_LIVE_UPDATES = "live_updates"
+CONF_CLIENT_INSTANCE_ID = "client_instance_id"
+
+DEFAULT_LIVE_UPDATES = True
 
 DEFAULT_SCAN_INTERVAL = 90  # seconds
 # Winix blocks a device's status after about 10 requests in 10 minutes.
@@ -33,6 +37,9 @@ RATE_LIMIT_MARGIN_SECONDS = 30
 
 # Command timing
 COMMAND_DELAY_SECONDS = 1.5  # Delay between mode and airflow commands
+# Shorter than the live source's refresh delay, so the reading asked for after a command
+# is never held back.
+COMMAND_SETTLE_SECONDS = 2.5
 
 # Filter
 MAX_FILTER_HOURS = 6480

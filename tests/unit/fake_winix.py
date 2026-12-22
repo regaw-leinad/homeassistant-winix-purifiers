@@ -16,9 +16,12 @@ from pytest_homeassistant.test_util.aiohttp import (
 
 from custom_components.winix_purifiers.api.crypto import encrypt
 
+from .fake_live import FakeLive
+
 _URL = re.compile(r"^https://us\.api\.winix-iot\.com/common/")
 _CONNECTION = re.compile(r"/common/event/connsttus/devices/(?P<device>[^/]+)$")
 _STATUS = re.compile(r"/common/event/sttus/devices/(?P<device>[^/]+)$")
+_REQUEST = re.compile(r"/common/event/reqsttus/devices/(?P<device>[^/]+)$")
 _CONTROL = re.compile(
     r"/common/control/devices/(?P<device>[^/]+)/(?P<identity>[^/]+)/(?P<attr>\w+):(?P<value>\w+)$"
 )
@@ -40,6 +43,8 @@ class FakeDevice:
     device_id: str
     attributes: dict[str, str]
     connected: bool = True
+    # False for a purifier that Winix accepts live requests for but that never replies.
+    answers_live: bool = True
     failures: dict[str, list[Failure]] = field(default_factory=dict)
     sticky_failures: dict[str, Failure] = field(default_factory=dict)
 
@@ -51,6 +56,8 @@ class FakeWinix:
         self.devices: dict[str, FakeDevice] = {}
         self.requests: list[tuple[str, str]] = []
         self.writes: list[tuple[str, str, str]] = []
+        # Set to have purifiers publish their status like real ones do.
+        self.live: FakeLive | None = None
         aioclient_mock.get(_URL, side_effect=self._handle)
 
     def add_device(self, device_id: str, attributes: dict[str, str]) -> FakeDevice:
@@ -92,6 +99,11 @@ class FakeWinix:
             return _json(method, url, _connection_body(device))
         if endpoint == "status":
             return _json(method, url, _status_body(device))
+        if endpoint == "request":
+            if not device.connected:
+                return _json(method, url, _envelope("F100", "device not connected"))
+            self.publish_status(device)
+            return _json(method, url, _envelope("S100", ""))
 
         self.writes.append((device.device_id, match["attr"], match["value"]))
         if device.connected:
@@ -99,13 +111,19 @@ class FakeWinix:
             # Real devices drop out of Auto when airflow is written directly.
             if match["attr"] == "A04" and device.attributes.get("A03") == "01":
                 device.attributes["A03"] = "02"
+            self.publish_status(device)
         return _json(method, url, _envelope("S100", ""))
+
+    def publish_status(self, device: FakeDevice) -> None:
+        if self.live and device.answers_live:
+            self.live.status(device.device_id, device.attributes)
 
 
 def _route(path: str) -> tuple[str, re.Match[str]]:
     for endpoint, pattern in (
         ("connection", _CONNECTION),
         ("status", _STATUS),
+        ("request", _REQUEST),
         ("control", _CONTROL),
     ):
         if match := pattern.search(path):
