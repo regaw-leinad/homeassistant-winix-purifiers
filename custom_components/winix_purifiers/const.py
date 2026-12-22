@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from .api import Airflow
 
@@ -19,6 +20,13 @@ DEFAULT_LIVE_UPDATES = True
 DEFAULT_SCAN_INTERVAL = 90  # seconds
 # Winix blocks a device's status after about 10 requests in 10 minutes.
 MIN_SCAN_INTERVAL = 90  # seconds
+
+DEVICE_REFRESH_INTERVAL = timedelta(hours=1)
+
+SEPARATE_ACCOUNT_GUIDE_URL = (
+    "https://github.com/regaw-leinad/homeassistant-winix-purifiers"
+    "/blob/main/docs/separate-winix-account.md"
+)
 
 # Fan speed mapping (4 manual speeds, Sleep is a preset)
 ORDERED_AIRFLOW_SPEEDS = [Airflow.LOW, Airflow.MEDIUM, Airflow.HIGH, Airflow.TURBO]

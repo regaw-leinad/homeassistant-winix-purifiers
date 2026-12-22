@@ -87,6 +87,15 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         self.data.reachable = reachable
         self.async_update_listeners()
 
+    @callback
+    def update_info(self, info: WinixDevice) -> bool:
+        """Returns whether anything changed."""
+        if info == self.data.info:
+            return False
+        self.data.info = info
+        self.async_update_listeners()
+        return True
+
     async def _async_update_data(self) -> WinixDeviceData:
         self._source.refresh(self.device_id)
         return self.data

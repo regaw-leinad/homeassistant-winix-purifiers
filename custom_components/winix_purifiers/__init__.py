@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 
 from .api import (
     Airflow,
@@ -37,11 +38,14 @@ from .const import (
     CONF_SCAN_INTERVAL,
     DEFAULT_LIVE_UPDATES,
     DEFAULT_SCAN_INTERVAL,
+    DEVICE_REFRESH_INTERVAL,
     DOMAIN,
     LOGGER,
     MIN_SCAN_INTERVAL,
 )
 from .coordinator import WinixDeviceCoordinator, WinixDeviceData
+from .device_list import DeviceListRefresher
+from .session import WinixSession
 from .status import (
     FailoverSettings,
     FailoverStatusSource,
@@ -98,7 +102,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     identity_id = account.identity_id
-    source = _create_status_source(hass, entry, account)
+    winix = WinixSession(account, lambda: _log_in_again(hass, entry))
+    source = _create_status_source(hass, entry, winix)
 
     coordinators: dict[str, WinixDeviceCoordinator] = {}
     for device in devices:
@@ -134,11 +139,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not coordinator.data.capabilities.available_attributes:
             _reload_when_capabilities_known(hass, entry, coordinator)
 
+    refresher = DeviceListRefresher(hass, entry, winix, coordinators)
+    entry.async_on_unload(
+        async_track_time_interval(hass, refresher.refresh, DEVICE_REFRESH_INTERVAL)
+    )
+
     return True
 
 
 def _create_status_source(
-    hass: HomeAssistant, entry: ConfigEntry, account: WinixAccount
+    hass: HomeAssistant, entry: ConfigEntry, account: WinixSession
 ) -> StatusSource:
     scan_interval = max(
         entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL), MIN_SCAN_INTERVAL
@@ -212,6 +222,30 @@ async def _login(hass: HomeAssistant, session, username: str, password: str) -> 
         raise ConfigEntryAuthFailed("Winix rejected the username or password") from err
     except Exception as err:
         raise ConfigEntryNotReady(f"Failed to log in to Winix: {err}") from err
+
+
+async def _log_in_again(hass: HomeAssistant, entry: ConfigEntry) -> WinixAccount:
+    """Log in with the saved password while running. If it's rejected, ask for a new one."""
+    try:
+        account = await WinixAccount.from_credentials(
+            async_get_clientsession(hass),
+            entry.data[CONF_USERNAME],
+            entry.data[CONF_PASSWORD],
+            login_fn=hass.async_add_executor_job,
+        )
+    except InvalidCredentialsError:
+        entry.async_start_reauth(hass)
+        raise
+
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            CONF_REFRESH_TOKEN: account.auth.refresh_token,
+            CONF_USER_ID: account.auth.user_id,
+        },
+    )
+    return account
 
 
 async def _get_devices(account: WinixAccount) -> list[WinixDevice]:
