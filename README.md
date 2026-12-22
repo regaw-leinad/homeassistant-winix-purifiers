@@ -23,7 +23,7 @@
 - **Knows when a purifier is offline.** An unplugged purifier turns unavailable within about a minute instead of showing its last state.
 - **Looks after itself.** If the live connection drops, polling takes over and hands back when it returns. Brief Winix outages don't make your purifiers unavailable.
 
-Built by the maintainer of [homebridge-winix-purifiers](https://github.com/regaw-leinad/homebridge-winix-purifiers) and [winix-api](https://github.com/regaw-leinad/winix-api).
+Built by the maintainer of [homebridge-winix-purifiers](https://github.com/regaw-leinad/homebridge-winix-purifiers).
 
 ## Before you start
 
@@ -40,11 +40,15 @@ Built by the maintainer of [homebridge-winix-purifiers](https://github.com/regaw
 
 ### Marketplace (recommended)
 
-1. In Home Assistant, open **Settings > Marketplace**.
-2. Add `https://github.com/regaw-leinad/homeassistant-winix-purifiers` as a custom repository of type **Integration**.
-3. Find **Winix Air Purifiers**, install it, and restart Home Assistant.
+[![Open this repository in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=regaw-leinad&repository=homeassistant-winix-purifiers&category=integration)
 
-On Home Assistant versions before 2026.11, the same steps apply in HACS.
+Use the button above, or add it by hand:
+
+1. In Home Assistant, open **Settings > Marketplace** and select **Add from link**.
+2. Paste `https://github.com/regaw-leinad/homeassistant-winix-purifiers` as the GitHub link and choose **Integration** as the type. Home Assistant asks you to connect GitHub first if you haven't.
+3. Select **Install**, then restart Home Assistant.
+
+On Home Assistant versions before 2026.11, add the same link as a custom repository in HACS.
 
 ### Manual
 
