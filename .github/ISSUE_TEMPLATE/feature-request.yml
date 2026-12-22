@@ -1,0 +1,22 @@
+name: Feature or model request
+description: Something the integration doesn't do yet, or a purifier it doesn't fully support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: What you'd like
+      description: What you want to be able to do in Home Assistant, and why.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Purifier model
+      description: If this is about a particular model, as shown on the device page in Home Assistant or in the Winix app.
+      placeholder: Tower XQ
+  - type: textarea
+    id: winix-app
+    attributes:
+      label: What the Winix app shows
+      description: For a control or reading the integration is missing, describe it as it appears in the Winix app. A screenshot helps.

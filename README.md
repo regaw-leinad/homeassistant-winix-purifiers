@@ -103,6 +103,7 @@ Those are brief Winix outages while polling. Purifiers keep their last state and
 ## More
 
 - [Using a separate Winix account](https://github.com/regaw-leinad/homeassistant-winix-purifiers/blob/main/docs/separate-winix-account.md): the step-by-step.
+- [Reporting a bug](https://github.com/regaw-leinad/homeassistant-winix-purifiers/blob/main/docs/reporting-a-bug.md): what to include and where to find it.
 - [Winix Air Purifiers for Homebridge](https://github.com/regaw-leinad/homebridge-winix-purifiers): the same purifiers in Apple Home.
 
 ## License
