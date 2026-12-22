@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  From the maintainer of <a href="https://github.com/regaw-leinad/homebridge-winix-purifiers">homebridge-winix-purifiers</a>.
+  By the maintainer of <a href="https://github.com/regaw-leinad/homebridge-winix-purifiers">homebridge-winix-purifiers</a>.
 </p>
 
 <p align="center">
