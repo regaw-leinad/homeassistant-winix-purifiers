@@ -48,6 +48,31 @@ async def test_fan_speed_reports_airflow_as_a_percentage(
     assert hass.states.get(fan_speed(hass)).state == expected
 
 
+@pytest.mark.parametrize(
+    ("attributes", "expected"),
+    [
+        pytest.param({"A03": "01", "A04": "01"}, "auto", id="auto"),
+        pytest.param({"A03": "01", "A04": "06"}, "auto", id="auto at sleep speed"),
+        pytest.param({"A03": "02", "A04": "03"}, "manual", id="manual"),
+        pytest.param({"A03": "02", "A04": "06"}, "sleep", id="sleep"),
+        pytest.param({"A02": "0"}, STATE_UNKNOWN, id="off"),
+    ],
+)
+async def test_mode_reports_auto_manual_or_sleep(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    attributes: dict[str, str],
+    expected: str,
+) -> None:
+    fake_winix.add_device(DEVICE, {**C545_ATTRIBUTES, **attributes})
+
+    await setup_integration(hass, config_entry)
+
+    mode = entity_id(hass, "sensor", "winix_purifiers_a1b2c3d4e5f6_mode")
+    assert hass.states.get(mode).state == expected
+
+
 async def test_fan_speed_has_no_value_while_off(
     hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
 ) -> None:

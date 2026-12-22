@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util.percentage import ordered_list_item_to_percentage
 
-from .api import Airflow, AirQuality, Power
+from .api import Airflow, AirQuality, Mode, Power
 from .const import DOMAIN, ORDERED_AIRFLOW_SPEEDS
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
@@ -45,6 +45,7 @@ async def async_setup_entry(
         entities.append(WinixAirQualitySensor(coordinator))
         entities.append(WinixFilterLifeSensor(coordinator))
         entities.append(WinixFanSpeedSensor(coordinator))
+        entities.append(WinixModeSensor(coordinator))
 
         # Model-dependent
         if caps.has_ambient_light:
@@ -158,3 +159,28 @@ class WinixFanSpeedSensor(WinixEntity, SensorEntity):
             # Sleep runs below Low, so show it at half of Low.
             return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, Airflow.LOW) // 2
         return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, status.airflow)
+
+
+class WinixModeSensor(WinixEntity, SensorEntity):
+    """The running mode, so mode changes show in history."""
+
+    _attr_translation_key = "mode"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["auto", "manual", "sleep"]
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
+        super().__init__(coordinator)
+        mac = self.device_data.info.mac.lower()
+        self._attr_unique_id = f"{DOMAIN}_{mac}_mode"
+
+    @property
+    def native_value(self) -> str | None:
+        status = self.device_data.status
+        if status.power != Power.ON:
+            return None
+        if status.mode == Mode.AUTO:
+            return "auto"
+        if status.airflow == Airflow.SLEEP:
+            return "sleep"
+        return "manual"

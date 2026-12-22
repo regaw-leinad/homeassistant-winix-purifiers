@@ -71,6 +71,14 @@
       },
       "fan_speed": {
         "name": "Fan speed"
+      },
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manual",
+          "sleep": "Sleep"
+        }
       }
     },
     "binary_sensor": {
