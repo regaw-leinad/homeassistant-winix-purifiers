@@ -5,12 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time. Two things first:
+        Check [Troubleshooting](https://github.com/regaw-leinad/homeassistant-winix-purifiers#troubleshooting) first.
 
-        - Check [Troubleshooting](https://github.com/regaw-leinad/homeassistant-winix-purifiers#troubleshooting). Being logged out and unavailable purifiers are covered there.
-        - Remove passwords, tokens, your email and device IDs from anything you paste.
-
-        Not sure where to find something below? See [Reporting a bug](https://github.com/regaw-leinad/homeassistant-winix-purifiers/blob/main/docs/reporting-a-bug.md).
+        Remove passwords, tokens, your email and device IDs from anything you paste. [Reporting a bug](https://github.com/regaw-leinad/homeassistant-winix-purifiers/blob/main/docs/reporting-a-bug.md) shows where to find everything below.
   - type: textarea
     id: what-happened
     attributes:
@@ -23,7 +20,6 @@ body:
     attributes:
       label: Integration version
       description: Shown on the integration's page under Settings, Devices & services.
-      placeholder: 2026.12.11
     validations:
       required: true
   - type: input
@@ -57,7 +53,7 @@ body:
     id: live-updates
     attributes:
       label: Live updates
-      description: The Live updates option in the integration's options. It is on unless you turned it off.
+      description: The Live updates option in the integration's options.
       options:
         - "On"
         - "Off"
@@ -67,4 +63,3 @@ body:
     attributes:
       label: Home Assistant version
       description: Under Settings, About.
-      placeholder: 2026.12.3

@@ -16,7 +16,7 @@ Also useful: whether Live updates is on, and your Home Assistant version from **
 
 ## Debug logs
 
-Debug logs show what Winix answered, which is usually what settles it. Open the integration under **Settings > Devices & services**, choose **Enable debug logging** from its menu, and make the problem happen again. Choosing **Disable debug logging** downloads the log.
+Debug logs show what Winix answered. Open the integration under **Settings > Devices & services**, choose **Enable debug logging** from its menu, and make the problem happen again. Choosing **Disable debug logging** downloads the log.
 
 ## Before you post
 
