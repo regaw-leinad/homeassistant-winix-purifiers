@@ -25,6 +25,7 @@ from .const import (
     DOMAIN,
     LOGGER,
     MIN_SCAN_INTERVAL,
+    SEPARATE_ACCOUNT_GUIDE_URL,
 )
 
 CONF_USER_ID = "user_id"
@@ -73,7 +74,7 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle the initial user setup step."""
         if user_input is None:
-            return self.async_show_form(step_id="user", data_schema=AUTH_SCHEMA)
+            return self._show_sign_in()
 
         errors: dict[str, str] = {}
 
@@ -85,15 +86,15 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
         except InvalidCredentialsError as err:
             LOGGER.error("config_flow:async_step_user() auth error: %s", err)
             errors["base"] = "invalid_auth"
-            return self.async_show_form(step_id="user", data_schema=AUTH_SCHEMA, errors=errors)
+            return self._show_sign_in(errors)
         except WinixAuthError as err:
             LOGGER.error("config_flow:async_step_user() could not reach Winix: %s", err)
             errors["base"] = "cannot_connect"
-            return self.async_show_form(step_id="user", data_schema=AUTH_SCHEMA, errors=errors)
+            return self._show_sign_in(errors)
         except Exception as err:
             LOGGER.exception("config_flow:async_step_user() unexpected error: %s", err)
             errors["base"] = "unknown"
-            return self.async_show_form(step_id="user", data_schema=AUTH_SCHEMA, errors=errors)
+            return self._show_sign_in(errors)
 
         await self.async_set_unique_id(username.lower())
         self._abort_if_unique_id_configured()
@@ -106,6 +107,14 @@ class WinixPurifiersConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_USER_ID: auth.user_id,
                 CONF_REFRESH_TOKEN: auth.refresh_token,
             },
+        )
+
+    def _show_sign_in(self, errors: dict[str, str] | None = None) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id="user",
+            data_schema=AUTH_SCHEMA,
+            errors=errors,
+            description_placeholders={"guide_url": SEPARATE_ACCOUNT_GUIDE_URL},
         )
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:

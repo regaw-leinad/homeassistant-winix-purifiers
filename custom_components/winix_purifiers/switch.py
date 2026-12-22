@@ -8,7 +8,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import Plasmawave
+from .api import DeviceStatus, Plasmawave, Power
 from .const import DOMAIN, LOGGER
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
@@ -56,10 +56,18 @@ class WinixPlasmawaveSwitch(WinixEntity, SwitchEntity):
         LOGGER.debug("switch:plasmawave:turn_on()")
         client = self.device_data.client
 
-        await self.coordinator.async_send_command(
-            lambda: client.set_plasmawave(Plasmawave.ON),
-            apply=lambda s: setattr(s, "plasmawave", Plasmawave.ON),
-        )
+        def _apply_final(s: DeviceStatus) -> None:
+            s.power = Power.ON
+            s.plasmawave = Plasmawave.ON
+
+        async with self.coordinator.async_command(_apply_final) as confirmed:
+            # Sent while off, a purifier reports PlasmaWave on and stays off.
+            if confirmed.power == Power.OFF:
+                await client.set_power(Power.ON)
+                confirmed.power = Power.ON
+
+            await client.set_plasmawave(Plasmawave.ON)
+            confirmed.plasmawave = Plasmawave.ON
 
     async def async_turn_off(self, **kwargs) -> None:
         LOGGER.debug("switch:plasmawave:turn_off()")
@@ -88,6 +96,7 @@ class WinixChildLockSwitch(WinixEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         LOGGER.debug("switch:child_lock:turn_on()")
+        self.require_on("child lock")
         client = self.device_data.client
 
         await self.coordinator.async_send_command(
@@ -97,6 +106,7 @@ class WinixChildLockSwitch(WinixEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         LOGGER.debug("switch:child_lock:turn_off()")
+        self.require_on("child lock")
         client = self.device_data.client
 
         await self.coordinator.async_send_command(

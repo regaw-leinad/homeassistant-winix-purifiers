@@ -15,7 +15,11 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.winix_purifiers.api import RefreshTokenExpiredError
-from custom_components.winix_purifiers.const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from custom_components.winix_purifiers.const import (
+    DEFAULT_SCAN_INTERVAL,
+    DEVICE_REFRESH_INTERVAL,
+    DOMAIN,
+)
 
 from .conftest import C545_ATTRIBUTES, advance, entity_id, setup_integration, winix_device
 from .fake_winix import FakeMobileApi, FakeWinix
@@ -124,6 +128,42 @@ async def test_session_taken_over_elsewhere_logs_in_again(
     assert cognito.refresh.call_count == 1
     assert cognito.login.call_count == 1
     assert mobile_api.calls.count("getDeviceInfoList") == 2
+
+
+async def test_session_taken_over_while_running_logs_in_again(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    cognito: MagicMock,
+    mobile_api: FakeMobileApi,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_integration(hass, config_entry)
+    mobile_api.fail("getDeviceInfoList", 400, {"resultCode": "900", "resultMessage": "MULTI LOGIN"})
+
+    await advance(hass, freezer, DEVICE_REFRESH_INTERVAL.total_seconds())
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert cognito.login.call_count == 1
+    assert reauth_flows(hass) == []
+
+
+async def test_password_changed_while_running_asks_to_reauthenticate(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    cognito: MagicMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_integration(hass, config_entry)
+    cognito.refresh.side_effect = RefreshTokenExpiredError("expired")
+    cognito.login.side_effect = WRONG_PASSWORD
+
+    await advance(hass, freezer, DEVICE_REFRESH_INTERVAL.total_seconds())
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert len(reauth_flows(hass)) == 1
+    assert (
+        hass.states.get(entity_id(hass, "fan", f"winix_purifiers_{MAC.lower()}")).state == STATE_ON
+    )
 
 
 async def test_unexpected_device_list_error_retries_setup(

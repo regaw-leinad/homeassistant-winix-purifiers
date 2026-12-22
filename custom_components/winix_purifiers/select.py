@@ -67,6 +67,7 @@ class WinixBrightnessSelect(WinixEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         LOGGER.debug("select:brightness:select_option(%s)", option)
+        self.require_on("display brightness")
         value = _BRIGHTNESS_TO_VALUE.get(option, "0")
         client = self.device_data.client
 

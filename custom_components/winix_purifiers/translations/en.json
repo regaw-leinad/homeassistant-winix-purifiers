@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Winix Air Purifiers",
-        "description": "Sign in with your Winix app credentials.",
+        "description": "Sign in with a Winix account. Use a [separate account]({guide_url}) from the one in the Winix app, or the two keep logging each other out.",
         "data": {
           "username": "Email",
           "password": "Password"
