@@ -1,6 +1,6 @@
 # Reporting a bug
 
-Check [Troubleshooting](https://github.com/regaw-leinad/homeassistant-winix-purifiers#troubleshooting) first. If that doesn't cover it, [open a bug report](https://github.com/regaw-leinad/homeassistant-winix-purifiers/issues/new?template=bug-report.yml).
+Check [Troubleshooting](https://github.com/regaw-leinad/homeassistant-winix-purifiers#troubleshooting) first. If that doesn't cover it, [open a bug report](https://github.com/regaw-leinad/homeassistant-winix-purifiers/issues/new?template=bug-report.yml). For questions, use [Discussions](https://github.com/regaw-leinad/homeassistant-winix-purifiers/discussions).
 
 ## What a report needs
 

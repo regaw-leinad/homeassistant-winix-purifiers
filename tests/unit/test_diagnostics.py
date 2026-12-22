@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from unittest.mock import MagicMock
 
 import pytest
@@ -40,7 +41,8 @@ async def test_diagnostics_show_what_the_purifier_reports_without_secrets(
 
     diagnostics = await async_get_config_entry_diagnostics(hass, config_entry)
 
-    device = diagnostics["devices"][DEVICE]
+    [device] = diagnostics["devices"]
+    assert "F6E5D4C3B2A1" not in json.dumps(diagnostics)
     assert device["model"] == "C545"
     assert device["mac"] == REDACTED
     assert device["model_filter_max_period"] == "9"

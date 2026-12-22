@@ -1,5 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
+  - name: Question or help with setup
+    url: https://github.com/regaw-leinad/homeassistant-winix-purifiers/discussions
+    about: Ask in Discussions
   - name: Troubleshooting
     url: https://github.com/regaw-leinad/homeassistant-winix-purifiers#troubleshooting
     about: Common problems and how to fix them
