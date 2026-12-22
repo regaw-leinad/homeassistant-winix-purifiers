@@ -90,12 +90,21 @@ async def test_readings_only_some_models_report(
 ) -> None:
     fake_winix.add_device(
         DEVICE,
-        {**C545_ATTRIBUTES, "S02": "7", "S06": "45", "S15": "812", "S17": "640", "S18": "93"},
+        {
+            **C545_ATTRIBUTES,
+            "S02": "7",
+            "S04": "12",
+            "S06": "45",
+            "S15": "812",
+            "S17": "640",
+            "S18": "93",
+        },
     )
 
     await setup_integration(hass, config_entry)
 
     assert sensor_state(hass, "pm1") == "7"
+    assert sensor_state(hass, "pm25") == "12"
     assert sensor_state(hass, "pm10") == "45"
     assert sensor_state(hass, "fan_rpm") == "812"
     assert sensor_state(hass, "co2") == "640"
@@ -109,7 +118,7 @@ async def test_a_purifier_that_reports_none_of_them_gets_no_extra_sensors(
 
     await setup_integration(hass, config_entry)
 
-    for key in ("pm1", "pm10", "fan_rpm", "co2", "purification_index"):
+    for key in ("pm1", "pm25", "pm10", "fan_rpm", "co2", "purification_index"):
         assert not has_sensor(hass, key)
 
 
@@ -143,6 +152,10 @@ async def test_pm10_sensor_only_for_a_measurement(
         pytest.param({"S07": "02", "S08": "108"}, "108", id="gas sensor value"),
         pytest.param({"S07": "03"}, "150", id="gas sensor level"),
         pytest.param({"A05": "04"}, "200", id="AQI level, no gas sensor"),
+        pytest.param({"S07": "0.9"}, "25", id="decimal level: good"),
+        pytest.param({"S07": "1.1"}, "75", id="decimal level: fair"),
+        pytest.param({"S07": "2.4"}, "150", id="decimal level: poor"),
+        pytest.param({"S07": "3.5"}, "200", id="decimal level: very poor"),
         pytest.param({"A05": "??"}, STATE_UNKNOWN, id="unreadable"),
     ],
 )
