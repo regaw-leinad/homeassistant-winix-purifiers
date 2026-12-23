@@ -18,11 +18,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/regaw-leinad/homeassistant-winix-purifiers?style=for-the-badge" alt="License"></a>
 </p>
 
-- Changes made on the purifier or in the Winix app show up in Home Assistant within a second or two.
-- Scenes and automations that set several things at once end up the way you set them.
-- Works with any Wi-Fi Winix purifier, with no supported-model list to wait on.
-- Sign in once and every purifier on your account is added.
-- An unplugged purifier shows as unavailable, not as its last state.
+- **Live updates.** Changes made on the purifier or in the Winix app show up in Home Assistant within a second or two.
+- **Scenes and automations that work.** Set several things on a purifier at once and all of them take effect.
+- **Any Wi-Fi Winix purifier.** Each one gets entities for the features it has, with no supported-model list to wait on.
+- **Automatic discovery.** Every purifier on the Winix account is added, and ones you add later are picked up too.
+- **Accurate status.** A purifier that is unplugged or off Wi-Fi shows as unavailable, not as its last state.
 
 ## Getting started
 
