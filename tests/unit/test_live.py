@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.winix_purifiers.const import CONF_CLIENT_INSTANCE_ID, DEFAULT_SCAN_INTERVAL
+from custom_components.winix_purifiers.control_loop import ControlSettings
 from custom_components.winix_purifiers.status import FailoverSettings, LiveSettings
 
 from .conftest import C545_ATTRIBUTES, IDENTITY_ID, entity_id, setup_integration, winix_device
@@ -339,26 +340,42 @@ async def test_a_command_shows_its_result_and_asks_for_a_reading_after(
     assert polls(fake_winix) == 0
 
 
-async def test_a_reading_from_before_a_command_does_not_undo_it(
+async def test_a_reading_that_still_shows_the_old_value_gets_the_command_sent_again(
     hass: HomeAssistant,
     live_entry: MockConfigEntry,
     fake_winix: FakeWinix,
     live: FakeLive,
-    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await setup_integration(hass, live_entry)
-    before = dict(fake_winix.devices[OFFICE].attributes)
-    fake_winix.devices[OFFICE].answers_live = False
-
-    await hass.services.async_call(
-        "fan", "turn_off", {ATTR_ENTITY_ID: office_fan(hass)}, blocking=True
+    monkeypatch.setattr(
+        "custom_components.winix_purifiers.coordinator.CONTROL_SETTINGS",
+        ControlSettings(start_delay=0, report_timeout=0, check_timeout=60),
     )
-    live.status(OFFICE, before)
+    await setup_integration(hass, live_entry)
+    office = fake_winix.devices[OFFICE]
+    before = dict(office.attributes)
+    office.answers_live = False
+    power_off = (OFFICE, "A02", "0")
+
+    turn_off = asyncio.ensure_future(
+        hass.services.async_call(
+            "fan", "turn_off", {ATTR_ENTITY_ID: office_fan(hass)}, blocking=True
+        )
+    )
     await settle()
+    assert fake_winix.writes == [power_off]
     assert hass.states.get(office_fan(hass)).state == STATE_OFF
 
-    # Once the command has settled, the purifier's word is final again.
-    await advance(hass, freezer, LIVE.refresh_delay)
+    live.status(OFFICE, before)
+    await settle()
+    assert fake_winix.writes == [power_off, power_off]
+    assert hass.states.get(office_fan(hass)).state == STATE_OFF
+
+    live.status(OFFICE, office.attributes)
+    await turn_off
+    assert fake_winix.writes == [power_off, power_off]
+
+    # Once the command is done, the purifier's word is final again.
     live.status(OFFICE, before)
     await settle()
     assert hass.states.get(office_fan(hass)).state == STATE_ON

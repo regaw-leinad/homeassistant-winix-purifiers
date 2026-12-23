@@ -19,6 +19,7 @@ from pytest_homeassistant.common import (
 )
 
 from custom_components.winix_purifiers.const import DEFAULT_SCAN_INTERVAL
+from custom_components.winix_purifiers.control_loop import ControlSettings
 
 from .conftest import C545_ATTRIBUTES, entity_id, setup_integration, winix_device
 from .fake_winix import FakeWinix
@@ -80,6 +81,28 @@ async def test_speed_from_auto_switches_to_manual_first(
 
     assert fake_winix.writes == [(DEVICE, "A03", "02"), (DEVICE, "A04", "03")]
     assert hass.states.get(fan(hass)).attributes["percentage"] == 75
+    assert_shows_device(hass, fake_winix)
+
+
+async def test_actions_that_arrive_together_go_out_one_at_a_time_in_order(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
+) -> None:
+    fake_winix.devices[DEVICE].attributes.update({"A02": "0", "A03": "01", "A07": "0"})
+    await setup_integration(hass, config_entry)
+    plasmawave = entity_id(hass, "switch", "winix_purifiers_a1b2c3d4e5f6_plasmawave")
+
+    await asyncio.gather(
+        hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: plasmawave}, blocking=True),
+        set_percentage(hass, 75),
+    )
+
+    assert fake_winix.writes == [
+        (DEVICE, "A02", "1"),
+        (DEVICE, "A03", "02"),
+        (DEVICE, "A04", "03"),
+        (DEVICE, "A07", "1"),
+    ]
+    assert hass.states.get(plasmawave).state == STATE_ON
     assert_shows_device(hass, fake_winix)
 
 
@@ -191,9 +214,10 @@ async def test_poll_during_a_command_never_shows_a_half_applied_state(
     freezer: FrozenDateTimeFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Long mode-to-airflow delay so a poll is due while the command is between writes.
+    # Long wait for the purifier's report so a poll is due while the command is between writes.
     monkeypatch.setattr(
-        "custom_components.winix_purifiers.fan.COMMAND_DELAY_SECONDS", 2 * DEFAULT_SCAN_INTERVAL
+        "custom_components.winix_purifiers.coordinator.CONTROL_SETTINGS",
+        ControlSettings(start_delay=0, report_timeout=2 * DEFAULT_SCAN_INTERVAL, check_timeout=0),
     )
     fake_winix.devices[DEVICE].attributes.update({"A03": "01", "A04": "01"})
     await setup_integration(hass, config_entry)
@@ -210,10 +234,12 @@ async def test_poll_during_a_command_never_shows_a_half_applied_state(
     while not fake_winix.writes:
         await asyncio.sleep(0)
 
-    # The poll lands between the mode and airflow writes, reading manual at the old speed.
-    await tick(hass, freezer, DEFAULT_SCAN_INTERVAL)
     assert fake_winix.writes == [(DEVICE, "A03", "02")]
+
+    # The poll reads manual at the old speed. That is the report the speed was waiting for.
+    await tick(hass, freezer, DEFAULT_SCAN_INTERVAL)
     assert fake_winix.count(DEVICE, "connection") == polls_before + 1
+    assert fake_winix.writes == [(DEVICE, "A03", "02"), (DEVICE, "A04", "03")]
 
     await tick(hass, freezer, DEFAULT_SCAN_INTERVAL + 1)
     await command

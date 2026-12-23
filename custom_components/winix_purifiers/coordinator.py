@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable, Coroutine
-from contextlib import asynccontextmanager
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Callable, Coroutine, Iterable, Mapping
+from dataclasses import dataclass, replace
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -15,19 +13,37 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .api import (
+    Airflow,
     DeviceStatus,
+    Mode,
     ModelCapabilities,
+    Plasmawave,
+    Power,
     RateLimitError,
     UpstreamUnavailableError,
     WinixApiError,
     WinixDevice,
     WinixDeviceClient,
 )
-from .command_hold import CommandHold
-from .const import COMMAND_SETTLE_SECONDS, DOMAIN
+from .const import DOMAIN
+from .control_loop import ControlLoop, ControlSettings, NotAppliedError
 from .status import StatusReport, StatusSource
 
 _LOGGER = logging.getLogger(__name__)
+
+CONTROL_SETTINGS = ControlSettings()
+
+_SENDERS: dict[str, Callable[[WinixDeviceClient, Any], Coroutine[Any, Any, None]]] = {
+    "power": WinixDeviceClient.set_power,
+    "mode": WinixDeviceClient.set_mode,
+    "airflow": WinixDeviceClient.set_airflow,
+    "plasmawave": WinixDeviceClient.set_plasmawave,
+    "child_lock": WinixDeviceClient.set_child_lock,
+    "pollution_lamp": WinixDeviceClient.set_pollution_lamp,
+    "uv": WinixDeviceClient.set_uv,
+    "brightness": WinixDeviceClient.set_brightness,
+    "timer": lambda client, value: client.set_timer(str(value)),
+}
 
 
 @dataclass
@@ -35,6 +51,7 @@ class WinixDeviceData:
     """Runtime state for a single Winix device."""
 
     info: WinixDevice
+    # What was asked for until the purifier reports it, then what it reports.
     status: DeviceStatus
     capabilities: ModelCapabilities
     client: WinixDeviceClient
@@ -61,10 +78,9 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             name=f"{DOMAIN}_{device_data.info.device_alias}_state",
         )
         self._source = source
-        self._lock = asyncio.Lock()
-        self._hold = CommandHold(COMMAND_SETTLE_SECONDS)
-        # Reports wait for in-flight commands so they never show a half-applied sequence.
-        self._waiting_reports: list[StatusReport] = []
+        self._reported = replace(device_data.status)
+        self._controls = ControlLoop(self, self, CONTROL_SETTINGS)
+        entry.async_on_unload(self._controls.stop)
         # Set before the first report so entities can be built even if none arrives.
         self.data = device_data
 
@@ -74,11 +90,19 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
 
     @callback
     def on_status(self, report: StatusReport) -> None:
-        if self._lock.locked():
-            self._waiting_reports.append(report)
-            return
-        self._apply(report)
-        self.async_set_updated_data(self.data)
+        data = self.data
+        fields = data.client.parse_status_fields(report.attributes)
+        for name, value in fields.items():
+            setattr(self._reported, name, value)
+
+        data.reachable = True
+        if report.complete:
+            data.has_received_data = True
+            if not data.capabilities.available_attributes:
+                data.capabilities.available_attributes = set(report.attributes)
+
+        self.changed()
+        self._controls.reported(fields)
 
     @callback
     def on_reachable(self, reachable: bool) -> None:
@@ -100,64 +124,52 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         self._source.refresh(self.device_id)
         return self.data
 
-    def _apply(self, report: StatusReport) -> None:
-        data = self.data
-        fields = data.client.parse_status_fields(report.attributes)
-        for name, value in self._hold.accept(fields).items():
-            setattr(data.status, name, value)
+    async def async_want(self, changes: Mapping[str, Any], drop: Iterable[str] = ()) -> None:
+        """Ask the purifier to end up with these values, dropping earlier asks for `drop`.
 
-        data.reachable = True
-        if not report.complete:
-            return
-        data.has_received_data = True
-        if not data.capabilities.available_attributes:
-            data.capabilities.available_attributes = set(report.attributes)
-
-    @asynccontextmanager
-    async def async_command(
-        self, optimistic: Callable[[DeviceStatus], None]
-    ) -> AsyncIterator[DeviceStatus]:
-        """Run a sequence of device writes, showing `optimistic` while they run.
-
-        Apply each write that succeeds to the yielded copy; it's what's shown afterward,
-        so a failure partway shows what the device actually accepted.
+        Shown at once. Returns when the commands are out, raises if they could not be applied.
         """
-        async with self._lock:
-            data = self.data
-            before = replace(data.status)
-            confirmed = replace(data.status)
-            optimistic(data.status)
-            self.async_set_updated_data(data)
-            try:
-                yield confirmed
-            except WinixApiError as err:
-                raise HomeAssistantError(_command_error(data.info.device_alias, err)) from err
-            finally:
-                data.status = confirmed
-                self._hold.hold(_changes(before, confirmed))
-                self._apply_waiting_reports()
-                self.async_set_updated_data(data)
-                self._source.refresh(self.device_id)
+        name = self.data.info.device_alias
+        try:
+            await self._controls.want(changes, drop)
+        except WinixApiError as err:
+            raise HomeAssistantError(_command_error(name, err)) from err
+        except NotAppliedError as err:
+            raise HomeAssistantError(f"{name} did not take the change, try again") from err
 
-    async def async_send_command(
-        self,
-        command: Callable[[], Coroutine[Any, Any, None]],
-        apply: Callable[[DeviceStatus], None],
-    ) -> None:
-        """Send a single write and apply its effect to the shown state."""
-        async with self.async_command(apply) as confirmed:
-            await command()
-            apply(confirmed)
+    # Purifier and ControlListener, for the control loop
 
-    def _apply_waiting_reports(self) -> None:
-        reports, self._waiting_reports = self._waiting_reports, []
-        for report in reports:
-            self._apply(report)
+    def reported(self) -> Mapping[str, Any]:
+        return vars(self._reported)
+
+    async def send(self, control: str, value: Any) -> None:
+        await _SENDERS[control](self.data.client, value)
+
+    def assume(self, control: str, value: Any) -> None:
+        for name, assumed in {control: value, **_side_effects(control, value)}.items():
+            setattr(self._reported, name, assumed)
+
+    @callback
+    def changed(self) -> None:
+        self.data.status = replace(self._reported, **self._controls.wanted())
+        self.async_set_updated_data(self.data)
+
+    @callback
+    def check(self) -> None:
+        self._source.refresh(self.device_id)
 
 
-def _changes(before: DeviceStatus, after: DeviceStatus) -> dict[str, Any]:
-    previous = asdict(before)
-    return {name: value for name, value in asdict(after).items() if value != previous[name]}
+# What a purifier changes on its own after a command, observed from device testing.
+def _side_effects(control: str, value: Any) -> dict[str, Any]:
+    if control == "power":
+        if value == Power.OFF:
+            return {"mode": Mode.AUTO, "plasmawave": Plasmawave.OFF}
+        return {"plasmawave": Plasmawave.ON}
+    if control == "mode" and value == Mode.AUTO:
+        return {"airflow": Airflow.LOW}
+    if control == "airflow" and value == Airflow.SLEEP:
+        return {"plasmawave": Plasmawave.OFF}
+    return {}
 
 
 def _command_error(name: str, err: WinixApiError) -> str:

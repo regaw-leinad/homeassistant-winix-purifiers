@@ -18,6 +18,7 @@ from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 from custom_components.winix_purifiers.api import AwsCredentials, WinixAuthResponse, WinixDevice
 from custom_components.winix_purifiers.config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
 from custom_components.winix_purifiers.const import CONF_LIVE_UPDATES, DOMAIN
+from custom_components.winix_purifiers.control_loop import ControlSettings
 
 from .fake_live import FakeLive
 from .fake_winix import FakeMobileApi, FakeWinix
@@ -47,7 +48,10 @@ def no_command_delays(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "custom_components.winix_purifiers.api.client.CONTROL_RETRY_DELAY_SECONDS", 0
     )
-    monkeypatch.setattr("custom_components.winix_purifiers.fan.COMMAND_DELAY_SECONDS", 0)
+    monkeypatch.setattr(
+        "custom_components.winix_purifiers.coordinator.CONTROL_SETTINGS",
+        ControlSettings(start_delay=0, report_timeout=0, check_timeout=0),
+    )
 
 
 @pytest.fixture

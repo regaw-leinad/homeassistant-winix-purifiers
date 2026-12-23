@@ -90,7 +90,7 @@ async def test_display_brightness_shows_and_sets_each_level(
 
     await choose(hass, entity, option)
 
-    assert fake_winix.writes == [(DEVICE, "A16", value)]
+    assert fake_winix.writes == ([] if option == "Medium" else [(DEVICE, "A16", value)])
     assert hass.states.get(entity).state == option
 
 
