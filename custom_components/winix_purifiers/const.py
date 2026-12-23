@@ -43,11 +43,5 @@ RATE_LIMIT_PAUSE_SECONDS = 600
 # Winix keeps a device blocked a little past its Retry-After.
 RATE_LIMIT_MARGIN_SECONDS = 30
 
-# Command timing
-COMMAND_DELAY_SECONDS = 1.5  # Delay between mode and airflow commands
-# Shorter than the live source's refresh delay, so the reading asked for after a command
-# is never held back.
-COMMAND_SETTLE_SECONDS = 2.5
-
 # Filter
 DEFAULT_FILTER_REPLACEMENT_THRESHOLD = 10  # percent

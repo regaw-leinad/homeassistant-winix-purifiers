@@ -68,13 +68,7 @@ class WinixBrightnessSelect(WinixEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         LOGGER.debug("select:brightness:select_option(%s)", option)
         self.require_on("display brightness")
-        value = _BRIGHTNESS_TO_VALUE.get(option, "0")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_brightness(value),
-            apply=lambda s: setattr(s, "brightness", value),
-        )
+        await self.coordinator.async_want({"brightness": _BRIGHTNESS_TO_VALUE.get(option, "0")})
 
 
 class WinixTimerSelect(WinixEntity, SelectEntity):
@@ -98,10 +92,4 @@ class WinixTimerSelect(WinixEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         LOGGER.debug("select:timer:select_option(%s)", option)
-        value = _TIMER_TO_VALUE.get(option, "0")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_timer(value),
-            apply=lambda s: setattr(s, "timer", int(value)),
-        )
+        await self.coordinator.async_want({"timer": int(_TIMER_TO_VALUE.get(option, "0"))})

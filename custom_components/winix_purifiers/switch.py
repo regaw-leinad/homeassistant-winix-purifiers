@@ -8,7 +8,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import DeviceStatus, Plasmawave, Power
+from .api import Plasmawave, Power
 from .const import DOMAIN, LOGGER
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
@@ -54,29 +54,12 @@ class WinixPlasmawaveSwitch(WinixEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         LOGGER.debug("switch:plasmawave:turn_on()")
-        client = self.device_data.client
-
-        def _apply_final(s: DeviceStatus) -> None:
-            s.power = Power.ON
-            s.plasmawave = Plasmawave.ON
-
-        async with self.coordinator.async_command(_apply_final) as confirmed:
-            # Sent while off, a purifier reports PlasmaWave on and stays off.
-            if confirmed.power == Power.OFF:
-                await client.set_power(Power.ON)
-                confirmed.power = Power.ON
-
-            await client.set_plasmawave(Plasmawave.ON)
-            confirmed.plasmawave = Plasmawave.ON
+        # Sent while off, a purifier reports PlasmaWave on and stays off.
+        await self.coordinator.async_want({"power": Power.ON, "plasmawave": Plasmawave.ON})
 
     async def async_turn_off(self, **kwargs) -> None:
         LOGGER.debug("switch:plasmawave:turn_off()")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_plasmawave(Plasmawave.OFF),
-            apply=lambda s: setattr(s, "plasmawave", Plasmawave.OFF),
-        )
+        await self.coordinator.async_want({"plasmawave": Plasmawave.OFF})
 
 
 class WinixChildLockSwitch(WinixEntity, SwitchEntity):
@@ -97,22 +80,12 @@ class WinixChildLockSwitch(WinixEntity, SwitchEntity):
     async def async_turn_on(self, **kwargs) -> None:
         LOGGER.debug("switch:child_lock:turn_on()")
         self.require_on("child lock")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_child_lock("1"),
-            apply=lambda s: setattr(s, "child_lock", "1"),
-        )
+        await self.coordinator.async_want({"child_lock": "1"})
 
     async def async_turn_off(self, **kwargs) -> None:
         LOGGER.debug("switch:child_lock:turn_off()")
         self.require_on("child lock")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_child_lock("0"),
-            apply=lambda s: setattr(s, "child_lock", "0"),
-        )
+        await self.coordinator.async_want({"child_lock": "0"})
 
 
 class WinixPollutionLampSwitch(WinixEntity, SwitchEntity):
@@ -132,21 +105,11 @@ class WinixPollutionLampSwitch(WinixEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         LOGGER.debug("switch:pollution_lamp:turn_on()")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_pollution_lamp("1"),
-            apply=lambda s: setattr(s, "pollution_lamp", "1"),
-        )
+        await self.coordinator.async_want({"pollution_lamp": "1"})
 
     async def async_turn_off(self, **kwargs) -> None:
         LOGGER.debug("switch:pollution_lamp:turn_off()")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_pollution_lamp("0"),
-            apply=lambda s: setattr(s, "pollution_lamp", "0"),
-        )
+        await self.coordinator.async_want({"pollution_lamp": "0"})
 
 
 class WinixUVSwitch(WinixEntity, SwitchEntity):
@@ -165,18 +128,8 @@ class WinixUVSwitch(WinixEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         LOGGER.debug("switch:uv:turn_on()")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_uv("1"),
-            apply=lambda s: setattr(s, "uv", "1"),
-        )
+        await self.coordinator.async_want({"uv": "1"})
 
     async def async_turn_off(self, **kwargs) -> None:
         LOGGER.debug("switch:uv:turn_off()")
-        client = self.device_data.client
-
-        await self.coordinator.async_send_command(
-            lambda: client.set_uv("0"),
-            apply=lambda s: setattr(s, "uv", "0"),
-        )
+        await self.coordinator.async_want({"uv": "0"})

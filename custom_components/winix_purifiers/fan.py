@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -13,9 +11,8 @@ from homeassistant.util.percentage import (
     percentage_to_ordered_list_item,
 )
 
-from .api import Airflow, DeviceStatus, Mode, Plasmawave, Power
+from .api import Airflow, Mode, Power
 from .const import (
-    COMMAND_DELAY_SECONDS,
     DOMAIN,
     LOGGER,
     ORDERED_AIRFLOW_SPEEDS,
@@ -113,17 +110,13 @@ class WinixFan(WinixEntity, FanEntity):
             await self.async_set_percentage(percentage)
             return
 
-        client = self.device_data.client
-        await self.coordinator.async_send_command(
-            lambda: client.set_power(Power.ON), _apply_power_on
-        )
+        await self.coordinator.async_want({"power": Power.ON})
 
     async def async_turn_off(self, **kwargs) -> None:
         """Turn off the purifier."""
         LOGGER.debug("fan:async_turn_off()")
-        client = self.device_data.client
-        await self.coordinator.async_send_command(
-            lambda: client.set_power(Power.OFF), _apply_power_off
+        await self.coordinator.async_want(
+            {"power": Power.OFF}, drop=("mode", "airflow", "plasmawave")
         )
 
     async def async_set_percentage(self, percentage: int) -> None:
@@ -140,79 +133,15 @@ class WinixFan(WinixEntity, FanEntity):
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set a preset mode (Auto or Sleep)."""
         LOGGER.debug("fan:async_set_preset_mode(%s)", preset_mode)
-        client = self.device_data.client
-
-        def _apply_final(s: DeviceStatus) -> None:
-            if s.power == Power.OFF:
-                _apply_power_on(s)
-            if preset_mode == PRESET_AUTO:
-                _apply_auto(s)
-            else:
-                s.mode = Mode.MANUAL
-                _apply_sleep(s)
-
-        async with self.coordinator.async_command(_apply_final) as confirmed:
-            if confirmed.power == Power.OFF:
-                await client.set_power(Power.ON)
-                _apply_power_on(confirmed)
-
-            if preset_mode == PRESET_AUTO:
-                await client.set_mode(Mode.AUTO)
-                _apply_auto(confirmed)
-                return
-
-            # Sleep requires manual mode + sleep airflow with a delay between
-            if confirmed.mode != Mode.MANUAL:
-                await client.set_mode(Mode.MANUAL)
-                confirmed.mode = Mode.MANUAL
-                await asyncio.sleep(COMMAND_DELAY_SECONDS)
-
-            await client.set_airflow(Airflow.SLEEP)
-            _apply_sleep(confirmed)
+        if preset_mode == PRESET_AUTO:
+            await self.coordinator.async_want(
+                {"power": Power.ON, "mode": Mode.AUTO}, drop=("airflow",)
+            )
+            return
+        await self._set_airflow(Airflow.SLEEP)
 
     async def _set_airflow(self, airflow: Airflow) -> None:
-        """Set airflow speed, auto-switching to manual mode if needed."""
-        client = self.device_data.client
-
-        def _apply_final(s: DeviceStatus) -> None:
-            s.power = Power.ON
-            s.mode = Mode.MANUAL
-            s.airflow = airflow
-
-        async with self.coordinator.async_command(_apply_final) as confirmed:
-            if confirmed.power == Power.OFF:
-                await client.set_power(Power.ON)
-                _apply_power_on(confirmed)
-
-            # Device needs manual mode to accept airflow commands.
-            # Must delay between mode and airflow or the airflow command
-            # gets dropped by the device.
-            if confirmed.mode != Mode.MANUAL:
-                await client.set_mode(Mode.MANUAL)
-                confirmed.mode = Mode.MANUAL
-                await asyncio.sleep(COMMAND_DELAY_SECONDS)
-
-            await client.set_airflow(airflow)
-            confirmed.airflow = airflow
-
-
-# Side effects observed from device testing
-def _apply_power_on(status: DeviceStatus) -> None:
-    status.power = Power.ON
-    status.plasmawave = Plasmawave.ON
-
-
-def _apply_power_off(status: DeviceStatus) -> None:
-    status.power = Power.OFF
-    status.mode = Mode.AUTO
-    status.plasmawave = Plasmawave.OFF
-
-
-def _apply_auto(status: DeviceStatus) -> None:
-    status.mode = Mode.AUTO
-    status.airflow = Airflow.LOW
-
-
-def _apply_sleep(status: DeviceStatus) -> None:
-    status.airflow = Airflow.SLEEP
-    status.plasmawave = Plasmawave.OFF
+        # A purifier only takes a speed in manual mode.
+        await self.coordinator.async_want(
+            {"power": Power.ON, "mode": Mode.MANUAL, "airflow": airflow}
+        )
