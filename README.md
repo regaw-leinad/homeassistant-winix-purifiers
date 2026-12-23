@@ -19,6 +19,7 @@
 </p>
 
 - **Live device updates.** Change something on the purifier or in the Winix app and Home Assistant follows within a second or two, with no waiting on a poll.
+- **Changes that stick.** Winix says yes to every command, even one the purifier ignores. The integration checks that each change took and sends it again if it didn't.
 - **Works with any Wi-Fi Winix purifier.** Each one gets the entities it supports, so there is no model list to wait on.
 - **Set up in a minute.** Sign in once and every purifier on your account is added.
 - **Looks after itself.** It stays signed in, falls back to polling if the live connection drops, and marks an unplugged purifier unavailable instead of showing its last state.
@@ -69,6 +70,10 @@ The filter replacement alert turns on at 10% by default. Change it under **Setti
 ## Live device updates
 
 The integration listens to Winix the same way the Winix app does, so a change on the purifier shows in Home Assistant right away. If that connection drops, the integration checks each purifier every 90 seconds instead and switches back on its own. Both can be changed in the integration's options.
+
+## Changes that stick
+
+A purifier ignores a command that arrives too soon after another one, and Winix still reports success. That is how a scene or automation ends up missing a setting. The integration sends changes one at a time, waits for the purifier to report each one, and sends it again if it didn't take. If the purifier never takes a change, the action fails with an error instead of showing a state that isn't real.
 
 ## Troubleshooting
 
