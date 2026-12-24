@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Winix Luftreiniger",
+        "description": "Melde dich mit einem Winix-Konto an. Verwende ein [separates Konto]({guide_url}) und nicht das aus der Winix-App, sonst melden sich die beiden gegenseitig ab.",
+        "data": {
+          "username": "E-Mail",
+          "password": "Passwort"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut authentifizieren",
+        "description": "Deine Winix-Sitzung ist abgelaufen. Gib das Passwort für {username} erneut ein.",
+        "data": {
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ungültige Authentifizierung",
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "unknown": "Unerwarteter Fehler"
+    },
+    "abort": {
+      "already_configured": "Konto wurde bereits konfiguriert",
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Abfrageintervall (in Sekunden)",
+          "filter_replacement_threshold": "Schwellenwert für die Filterwechsel-Warnung (%)",
+          "live_updates": "Live-Aktualisierungen"
+        },
+        "data_description": {
+          "live_updates": "Empfängt Änderungen von Winix, sobald sie auftreten. Bricht die Live-Verbindung ab, wird wieder regelmäßig abgefragt."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "plasmawave": {
+        "name": "PlasmaWave"
+      },
+      "child_lock": {
+        "name": "Kindersicherung"
+      },
+      "pollution_lamp": {
+        "name": "Luftqualitätsanzeige"
+      },
+      "uv": {
+        "name": "UV"
+      }
+    },
+    "sensor": {
+      "air_quality": {
+        "name": "Luftqualität"
+      },
+      "pm25": {
+        "name": "PM2,5"
+      },
+      "ambient_light": {
+        "name": "Umgebungslicht"
+      },
+      "filter_life": {
+        "name": "Lebensdauer des Filters"
+      },
+      "fan_speed": {
+        "name": "Lüftergeschwindigkeit"
+      },
+      "pm1": {
+        "name": "PM1"
+      },
+      "pm10": {
+        "name": "PM10"
+      },
+      "co2": {
+        "name": "Kohlendioxid"
+      },
+      "purification_index": {
+        "name": "Luftreinigungsindex"
+      },
+      "fan_rpm": {
+        "name": "Lüfterdrehzahl"
+      },
+      "mode": {
+        "name": "Modus",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manuell",
+          "sleep": "Schlafen"
+        }
+      }
+    },
+    "binary_sensor": {
+      "filter_replacement": {
+        "name": "Filterwechsel"
+      },
+      "filter_door": {
+        "name": "Filterklappe"
+      },
+      "filter_detect": {
+        "name": "Filter fehlt"
+      }
+    },
+    "select": {
+      "display_brightness": {
+        "name": "Display-Helligkeit"
+      },
+      "timer": {
+        "name": "Timer"
+      }
+    }
+  }
+}
