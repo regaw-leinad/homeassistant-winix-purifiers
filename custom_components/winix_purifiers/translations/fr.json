@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Purificateurs d'air Winix",
+        "description": "Connectez-vous avec un compte Winix. Utilisez un [compte distinct]({guide_url}) de celui de l'application Winix, sinon chacun déconnecte l'autre.",
+        "data": {
+          "username": "E-mail",
+          "password": "Mot de passe"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Réauthentification",
+        "description": "Votre session Winix a expiré. Saisissez à nouveau le mot de passe de {username}.",
+        "data": {
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentification non valide",
+      "cannot_connect": "Échec de la connexion",
+      "unknown": "Erreur inattendue"
+    },
+    "abort": {
+      "already_configured": "Le compte est déjà configuré",
+      "reauth_successful": "La réauthentification a réussi"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Intervalle d'interrogation (en secondes)",
+          "filter_replacement_threshold": "Seuil d'alerte de remplacement du filtre (%)",
+          "live_updates": "Mises à jour en temps réel"
+        },
+        "data_description": {
+          "live_updates": "Reçoit les changements de Winix dès qu'ils se produisent. Si la connexion en temps réel est perdue, l'interrogation prend le relais."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "plasmawave": {
+        "name": "PlasmaWave"
+      },
+      "child_lock": {
+        "name": "Sécurité enfant"
+      },
+      "pollution_lamp": {
+        "name": "Voyant de pollution"
+      },
+      "uv": {
+        "name": "UV"
+      }
+    },
+    "sensor": {
+      "air_quality": {
+        "name": "Qualité de l'air"
+      },
+      "pm25": {
+        "name": "PM2.5"
+      },
+      "ambient_light": {
+        "name": "Luminosité ambiante"
+      },
+      "filter_life": {
+        "name": "Durée de vie du filtre"
+      },
+      "fan_speed": {
+        "name": "Vitesse du ventilateur"
+      },
+      "pm1": {
+        "name": "PM1"
+      },
+      "pm10": {
+        "name": "PM10"
+      },
+      "co2": {
+        "name": "Dioxyde de carbone"
+      },
+      "purification_index": {
+        "name": "Indice de purification de l'air"
+      },
+      "fan_rpm": {
+        "name": "Vitesse du ventilateur (tr/min)"
+      },
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manuel",
+          "sleep": "Nuit"
+        }
+      }
+    },
+    "binary_sensor": {
+      "filter_replacement": {
+        "name": "Remplacement du filtre"
+      },
+      "filter_door": {
+        "name": "Trappe du filtre"
+      },
+      "filter_detect": {
+        "name": "Filtre absent"
+      }
+    },
+    "select": {
+      "display_brightness": {
+        "name": "Luminosité de l'écran"
+      },
+      "timer": {
+        "name": "Minuteur"
+      }
+    }
+  }
+}
