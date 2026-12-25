@@ -43,6 +43,10 @@ class ControlListener(Protocol):
         """Commands went out. Ask the purifier for a fresh reading."""
         ...
 
+    def settled(self) -> None:
+        """Everything asked for has been sent or given up on."""
+        ...
+
 
 @dataclass(frozen=True)
 class ControlSettings:
@@ -107,6 +111,9 @@ class ControlLoop:
             self._task = loop.create_task(self._run())
         await request.done
 
+    def busy(self) -> bool:
+        return self._task is not None
+
     def wanted(self) -> dict[str, Any]:
         return dict(self._target)
 
@@ -145,6 +152,8 @@ class ControlLoop:
             self._task = None
             self._finish(lambda request: True, error)
             self._listener.changed()
+            if not isinstance(error, asyncio.CancelledError):
+                self._listener.settled()
 
     async def _writes_stop(self) -> None:
         loop = asyncio.get_running_loop()

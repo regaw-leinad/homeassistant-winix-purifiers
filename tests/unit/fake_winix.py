@@ -45,6 +45,8 @@ class FakeDevice:
     connected: bool = True
     # False for a purifier that Winix accepts live requests for but that never replies.
     answers_live: bool = True
+    # How many more commands per attribute Winix accepts but the purifier does not apply.
+    drops: dict[str, int] = field(default_factory=dict)
     failures: dict[str, list[Failure]] = field(default_factory=dict)
     sticky_failures: dict[str, Failure] = field(default_factory=dict)
 
@@ -106,7 +108,10 @@ class FakeWinix:
             return _json(method, url, _envelope("S100", ""))
 
         self.writes.append((device.device_id, match["attr"], match["value"]))
-        if device.connected:
+        dropped = device.drops.get(match["attr"], 0) > 0
+        if dropped:
+            device.drops[match["attr"]] -= 1
+        if device.connected and not dropped:
             device.attributes[match["attr"]] = match["value"]
             # Real devices drop out of Auto when airflow is written directly.
             if match["attr"] == "A04" and device.attributes.get("A03") == "01":

@@ -27,11 +27,14 @@ from .api import (
 )
 from .const import DOMAIN
 from .control_loop import ControlLoop, ControlSettings, NotAppliedError
+from .settings_hold import HoldSettings, HoldStore, SettingsHold
 from .status import StatusReport, StatusSource
+from .status.timer import Timer
 
 _LOGGER = logging.getLogger(__name__)
 
 CONTROL_SETTINGS = ControlSettings()
+HOLD_SETTINGS = HoldSettings()
 
 _SENDERS: dict[str, Callable[[WinixDeviceClient, Any], Coroutine[Any, Any, None]]] = {
     "power": WinixDeviceClient.set_power,
@@ -70,6 +73,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         entry: ConfigEntry,
         device_data: WinixDeviceData,
         source: StatusSource,
+        hold_store: HoldStore,
     ) -> None:
         super().__init__(
             hass,
@@ -83,6 +87,14 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         entry.async_on_unload(self._controls.stop)
         # Set before the first report so entities can be built even if none arrives.
         self.data = device_data
+        self.hold = SettingsHold(
+            device_data.info.device_alias,
+            _HeldPurifier(self, self._controls),
+            hold_store,
+            Timer(hass),
+            HOLD_SETTINGS,
+        )
+        entry.async_on_unload(self.hold.stop)
 
     @property
     def device_id(self) -> str:
@@ -103,6 +115,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
 
         self.changed()
         self._controls.reported(fields)
+        self.hold.reported()
 
     @callback
     def on_reachable(self, reachable: bool) -> None:
@@ -130,6 +143,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         Shown at once. Returns when the commands are out, raises if they could not be applied.
         """
         name = self.data.info.device_alias
+        self.hold.asked()
         try:
             await self._controls.want(changes, drop)
         except WinixApiError as err:
@@ -157,6 +171,42 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
     @callback
     def check(self) -> None:
         self._source.refresh(self.device_id)
+
+    @callback
+    def settled(self) -> None:
+        self.hold.settled()
+
+    def reported_settings(self) -> Mapping[str, Any] | None:
+        """What the purifier last reported, or nothing while it can't be reached."""
+        if not self.data.has_received_data or not self.data.reachable:
+            return None
+        return vars(self._reported)
+
+
+class _HeldPurifier:
+    """A purifier as its settings hold sees it."""
+
+    def __init__(self, coordinator: WinixDeviceCoordinator, controls: ControlLoop) -> None:
+        self._coordinator = coordinator
+        self._controls = controls
+
+    def current(self) -> Mapping[str, Any] | None:
+        return self._coordinator.reported_settings()
+
+    def busy(self) -> bool:
+        return self._controls.busy()
+
+    def want(self, changes: Mapping[str, Any]) -> None:
+        self._coordinator.config_entry.async_create_background_task(
+            self._coordinator.hass, self._send(changes), "winix_purifiers hold restore"
+        )
+
+    async def _send(self, changes: Mapping[str, Any]) -> None:
+        name = self._coordinator.data.info.device_alias
+        try:
+            await self._controls.want(changes)
+        except (WinixApiError, NotAppliedError) as err:
+            _LOGGER.warning("%s: virtual child lock could not put settings back: %s", name, err)
 
 
 # What a purifier changes on its own after a command, observed from device testing.

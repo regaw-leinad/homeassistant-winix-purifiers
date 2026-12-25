@@ -49,6 +49,9 @@
       "child_lock": {
         "name": "Bloqueo infantil"
       },
+      "virtual_child_lock": {
+        "name": "Bloqueo infantil virtual"
+      },
       "pollution_lamp": {
         "name": "Luz de contaminación"
       },

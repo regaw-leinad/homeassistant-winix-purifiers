@@ -3,6 +3,9 @@
     "switch": {
       "plasmawave": {
         "default": "mdi:creation"
+      },
+      "virtual_child_lock": {
+        "default": "mdi:lock-reset"
       }
     },
     "sensor": {
