@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -41,6 +41,13 @@ class ControlListener(Protocol):
 
     def check(self) -> None:
         """Commands went out. Ask the purifier for a fresh reading."""
+        ...
+
+    def settled(self, refused: Sequence[str]) -> None:
+        """Everything asked for has been sent or given up on.
+
+        Refused are the controls the purifier kept its own value for.
+        """
         ...
 
 
@@ -85,6 +92,7 @@ class ControlLoop:
         self._target: dict[str, Any] = {}
         self._attempts: dict[str, int] = {}
         self._unconfirmed: dict[str, Any] = {}
+        self._refused: list[str] = []
         self._requests: list[_Request] = []
         self._task: asyncio.Task[None] | None = None
         self._wait: _Wait | None = None
@@ -106,6 +114,9 @@ class ControlLoop:
         if self._task is None:
             self._task = loop.create_task(self._run())
         await request.done
+
+    def busy(self) -> bool:
+        return self._task is not None
 
     def wanted(self) -> dict[str, Any]:
         return dict(self._target)
@@ -145,6 +156,9 @@ class ControlLoop:
             self._task = None
             self._finish(lambda request: True, error)
             self._listener.changed()
+            refused, self._refused = self._refused, []
+            if not isinstance(error, asyncio.CancelledError):
+                self._listener.settled(refused)
 
     async def _writes_stop(self) -> None:
         loop = asyncio.get_running_loop()
@@ -173,6 +187,7 @@ class ControlLoop:
 
         if attempt > self._settings.max_attempts:
             del self._target[control]
+            self._refused.append(control)
             self._finish(
                 lambda request: control in request.controls,
                 NotAppliedError(f"{control} stayed at {self._purifier.reported().get(control)}"),

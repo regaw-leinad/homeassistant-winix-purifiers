@@ -49,6 +49,9 @@
       "child_lock": {
         "name": "Child lock"
       },
+      "virtual_child_lock": {
+        "name": "Virtual child lock"
+      },
       "pollution_lamp": {
         "name": "Pollution lamp"
       },

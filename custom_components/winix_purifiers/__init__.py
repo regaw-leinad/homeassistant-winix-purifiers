@@ -43,9 +43,11 @@ from .const import (
     LOGGER,
     MIN_SCAN_INTERVAL,
 )
-from .coordinator import WinixDeviceCoordinator, WinixDeviceData
+from .coordinator import HoldFactory, WinixDeviceCoordinator, WinixDeviceData
 from .device_list import DeviceListRefresher
+from .hold_storage import HoldStorage
 from .session import WinixSession
+from .settings_hold import HoldSettings, SettingsHold
 from .status import (
     FailoverSettings,
     FailoverStatusSource,
@@ -55,6 +57,9 @@ from .status import (
     StatusSource,
     WatchedDevice,
 )
+from .status.timer import Timer
+
+HOLD_SETTINGS = HoldSettings()
 
 PLATFORMS = [
     Platform.FAN,
@@ -104,6 +109,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     identity_id = account.identity_id
     winix = WinixSession(account, lambda: _log_in_again(hass, entry))
     source = _create_status_source(hass, entry, winix)
+    holds = HoldStorage(hass, entry.entry_id)
+    await holds.async_load()
+    entry.async_on_unload(holds.async_save)
 
     coordinators: dict[str, WinixDeviceCoordinator] = {}
     for device in devices:
@@ -120,7 +128,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             client=WinixDeviceClient(session, device.device_id, identity_id),
         )
 
-        coordinators[device.device_id] = WinixDeviceCoordinator(hass, entry, device_data, source)
+        coordinators[device.device_id] = WinixDeviceCoordinator(
+            hass, entry, device_data, source, _hold_factory(hass, holds, device)
+        )
 
     entry.async_on_unload(source.stop)
     await source.start(lambda available: LOGGER.debug("init: status available=%s", available))
@@ -167,6 +177,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await HoldStorage(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(
@@ -253,6 +267,17 @@ async def _get_devices(account: WinixAccount) -> list[WinixDevice]:
         return await account.get_devices()
     except WinixError as err:
         raise ConfigEntryNotReady(f"Failed to fetch devices: {err}") from err
+
+
+def _hold_factory(hass: HomeAssistant, holds: HoldStorage, device: WinixDevice) -> HoldFactory:
+    return lambda purifier: SettingsHold(
+        device.device_alias,
+        purifier,
+        holds.for_purifier(device.mac.lower()),
+        Timer(hass),
+        HOLD_SETTINGS,
+        hass.loop.time,
+    )
 
 
 def _reload_when_capabilities_known(

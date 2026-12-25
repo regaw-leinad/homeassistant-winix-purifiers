@@ -6,6 +6,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import Plasmawave, Power
@@ -30,12 +31,29 @@ async def async_setup_entry(
             entities.append(WinixPlasmawaveSwitch(coordinator))
         if caps.has_child_lock:
             entities.append(WinixChildLockSwitch(coordinator))
+        # Only where the purifier has no child lock of its own: that one stops the press.
+        if caps.available_attributes and not caps.has_child_lock:
+            entities.append(WinixVirtualChildLockSwitch(coordinator))
+        if caps.has_child_lock or _is_disabled(hass, _virtual_child_lock_id(coordinator)):
+            # Without its switch there would be no way to turn it off.
+            coordinator.hold.turn_off()
         if caps.has_pollution_lamp:
             entities.append(WinixPollutionLampSwitch(coordinator))
         if caps.has_uv:
             entities.append(WinixUVSwitch(coordinator))
 
     async_add_entities(entities)
+
+
+def _virtual_child_lock_id(coordinator: WinixDeviceCoordinator) -> str:
+    return f"{DOMAIN}_{coordinator.data.info.mac.lower()}_virtual_child_lock"
+
+
+def _is_disabled(hass: HomeAssistant, unique_id: str) -> bool:
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("switch", DOMAIN, unique_id)
+    entry = registry.async_get(entity_id) if entity_id else None
+    return entry is not None and entry.disabled
 
 
 class WinixPlasmawaveSwitch(WinixEntity, SwitchEntity):
@@ -86,6 +104,31 @@ class WinixChildLockSwitch(WinixEntity, SwitchEntity):
         LOGGER.debug("switch:child_lock:turn_off()")
         self.require_on("child lock")
         await self.coordinator.async_want({"child_lock": "0"})
+
+
+class WinixVirtualChildLockSwitch(WinixEntity, SwitchEntity):
+    """Puts back what the purifier's buttons change, for purifiers without a child lock."""
+
+    _attr_translation_key = "virtual_child_lock"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = _virtual_child_lock_id(coordinator)
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.hold.is_on()
+
+    async def async_turn_on(self, **kwargs) -> None:
+        LOGGER.debug("switch:virtual_child_lock:turn_on()")
+        self.coordinator.hold.turn_on()
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        LOGGER.debug("switch:virtual_child_lock:turn_off()")
+        self.coordinator.hold.turn_off()
+        self.async_write_ha_state()
 
 
 class WinixPollutionLampSwitch(WinixEntity, SwitchEntity):

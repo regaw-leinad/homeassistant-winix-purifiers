@@ -62,10 +62,24 @@ The rest appear only on purifiers that have the feature.
 | PlasmaWave | Switch |
 | Display brightness, timer | Selects |
 | Child lock, pollution lamp, UV | Switches |
+| Virtual child lock | Switch, on purifiers without a child lock |
 | Fan speed, mode, fan RPM | Diagnostics, so changes show in history and graphs |
 | Filter door, filter missing | Diagnostics |
 
 The filter replacement alert turns on at 10% by default. Change it under **Settings > Devices & Services > Winix Air Purifiers > Configure**.
+
+<details>
+<summary><b>How the virtual child lock works</b></summary>
+
+For a purifier that has no child lock and whose buttons get pressed by small hands. While the switch is on, the purifier is kept at the power, mode, fan speed and PlasmaWave it had when you turned the switch on. A change made with its buttons is put back a few seconds later.
+
+- Changes from Home Assistant, scenes and automations still work, and become the settings that are kept.
+- It does not stop the press. The purifier changes, then changes back.
+- Changes from the Winix app are put back too. They look the same as a button press.
+- In Auto, the purifier still picks its own fan speed.
+- It can't put back the Wi-Fi button. A purifier taken off Wi-Fi shows as unavailable until someone presses that button again.
+
+</details>
 
 ## Live device updates
 

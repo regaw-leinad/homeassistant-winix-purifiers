@@ -49,6 +49,9 @@
       "child_lock": {
         "name": "Kindersicherung"
       },
+      "virtual_child_lock": {
+        "name": "Virtuelle Kindersicherung"
+      },
       "pollution_lamp": {
         "name": "Luftqualitätsanzeige"
       },
