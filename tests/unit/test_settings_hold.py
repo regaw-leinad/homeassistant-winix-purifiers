@@ -428,13 +428,77 @@ def test_a_change_asked_for_is_not_put_back(held: FakePurifier) -> None:
 
 
 def test_keeps_what_a_command_changed_on_its_own(held: FakePurifier) -> None:
+    held.ask(power=Power.OFF)
+    held.settle({"power": Power.OFF, "plasmawave": Plasmawave.OFF})
+    held.quiet()
+
+    assert held.store.state == {"held": OFF}
+    assert held.wants == []
+
+
+def test_asked_to_sleep_keeps_plasmawave_as_it_was(held: FakePurifier) -> None:
     to_sleep = {"mode": Mode.MANUAL, "airflow": Airflow.SLEEP}
     held.ask(**to_sleep)
     held.settle({**to_sleep, "plasmawave": Plasmawave.OFF})
     held.quiet()
 
-    assert held.store.state == {"held": {**AUTO, **to_sleep, "plasmawave": Plasmawave.OFF}}
+    assert held.store.state == {"held": {**AUTO, **to_sleep}}
     assert held.wants == []
+
+
+ASLEEP = {"airflow": Airflow.SLEEP, "plasmawave": Plasmawave.OFF}
+AWAKE = {"airflow": Airflow.LOW, "plasmawave": Plasmawave.ON}
+
+
+def test_auto_dropping_to_sleep_speed_in_the_dark_is_left_alone(held: FakePurifier) -> None:
+    held.report(**ASLEEP)
+    held.quiet()
+
+    assert held.wants == []
+    assert held.store.state == {"held": AUTO}
+
+
+def test_waking_up_from_sleep_speed_is_left_alone(held: FakePurifier) -> None:
+    held.report(**ASLEEP)
+    held.quiet()
+    held.report(**AWAKE)
+    held.quiet()
+
+    assert held.wants == []
+
+
+def test_plasmawave_still_off_once_awake_is_put_back(held: FakePurifier) -> None:
+    held.report(**ASLEEP)
+    held.quiet()
+    held.report(airflow=Airflow.LOW)
+    held.quiet()
+
+    assert held.wants == [{"plasmawave": Plasmawave.ON}]
+
+
+def test_a_mode_press_at_sleep_speed_is_put_back(held: FakePurifier) -> None:
+    held.report(**ASLEEP)
+    held.quiet()
+    held.report(mode=Mode.MANUAL)
+    held.quiet()
+
+    assert held.wants == [{"mode": Mode.AUTO}]
+
+
+def test_turned_on_at_sleep_speed_takes_plasmawave_once_awake(purifier: FakePurifier) -> None:
+    asleep = {"power": Power.ON, "mode": Mode.AUTO, "airflow": Airflow.SLEEP}
+    purifier.state = {**asleep, "plasmawave": Plasmawave.OFF}
+    purifier.hold.turn_on()
+    assert purifier.store.state == {"held": asleep}
+
+    purifier.report(**AWAKE)
+    purifier.quiet()
+    assert purifier.store.state == {"held": {**asleep, "plasmawave": Plasmawave.ON}}
+    assert purifier.wants == []
+
+    purifier.report(plasmawave=Plasmawave.OFF)
+    purifier.quiet()
+    assert purifier.wants == [{"plasmawave": Plasmawave.ON}]
 
 
 def test_keeps_what_a_command_changed_on_its_own_when_reported_after_it_finished(
@@ -679,6 +743,18 @@ def test_turning_off_and_on_ends_a_rest(held: FakePurifier) -> None:
             {**AUTO, "plasmawave": Plasmawave.OFF},
             {},
             id="a purifier without plasmawave",
+        ),
+        pytest.param(
+            AUTO,
+            {**AUTO, "airflow": Airflow.SLEEP, "plasmawave": Plasmawave.OFF},
+            {},
+            id="auto at sleep speed",
+        ),
+        pytest.param(
+            AUTO,
+            {**AUTO, "mode": Mode.MANUAL, "airflow": Airflow.SLEEP, "plasmawave": Plasmawave.OFF},
+            {"mode": Mode.AUTO},
+            id="sleep pressed in auto",
         ),
         pytest.param({}, AUTO, {}, id="nothing kept"),
     ],

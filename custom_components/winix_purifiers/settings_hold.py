@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .api import Mode, Power
+from .api import Airflow, Mode, Power
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -164,7 +164,7 @@ class SettingsHold:
     def _wait(self) -> None:
         """Starts the quiet time if there is something to do once the purifier is still."""
         current = self._purifier.current()
-        if current is None or not (self._reading or self._drift()):
+        if current is None or not (self._reading or self._drift() or self._missing(current)):
             self.stop()
             return
         pending = _pick(current)
@@ -177,19 +177,37 @@ class SettingsHold:
         self._pending = None
         if self._purifier.busy() or (self._reading and not self._read()):
             return
+        self._complete()
         self._restore()
 
     def _read(self) -> bool:
         current = self._purifier.current()
         if self._state is None or current is None:
             return False
-        self._state = {"held": {**_pick(current), **self._asks}}
+        held = self._state.get("held", {})
+        kept = {name: held[name] for name in _decides(current) if name in held}
+        self._state = {"held": {**kept, **_own(current), **self._asks}}
         self._asks = {}
         self._reading = False
         self._refusals = {}
         self._store.save(self._state)
         _LOGGER.debug("hold:read %s %s", self._name, self._state["held"])
         return True
+
+    def _missing(self, current: Mapping[str, Any]) -> dict[str, Any]:
+        held = (self._state or {}).get("held")
+        if held is None:
+            return {}
+        return {name: value for name, value in _own(current).items() if name not in held}
+
+    def _complete(self) -> None:
+        """Takes what the purifier was deciding for itself when the settings were read."""
+        current = self._purifier.current()
+        missing = self._missing(current) if current is not None else {}
+        if not missing or self._state is None:
+            return
+        self._state = {"held": {**self._state["held"], **missing}}
+        self._store.save(self._state)
 
     def _restore(self) -> None:
         changes = self._drift()
@@ -267,7 +285,23 @@ def drift(held: Mapping[str, Any], current: Mapping[str, Any]) -> dict[str, Any]
         # An off purifier reports its mode and PlasmaWave as something else. They are checked
         # again once it is on.
         return wanted
-    return {name: value for name, value in wanted.items() if current.get(name) != value}
+    own = _decides(current)
+    return {
+        name: value
+        for name, value in wanted.items()
+        if name not in own and current.get(name) != value
+    }
+
+
+def _decides(current: Mapping[str, Any]) -> tuple[str, ...]:
+    """What the purifier is deciding for itself right now."""
+    # At sleep speed the purifier turns PlasmaWave off, and back on when it speeds up.
+    return ("plasmawave",) if current.get("airflow") == Airflow.SLEEP else ()
+
+
+def _own(current: Mapping[str, Any]) -> dict[str, Any]:
+    own = _decides(current)
+    return {name: value for name, value in _pick(current).items() if name not in own}
 
 
 def _pick(settings: Mapping[str, Any]) -> dict[str, Any]:
