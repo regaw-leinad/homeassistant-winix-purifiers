@@ -32,7 +32,7 @@ async def async_setup_entry(
         if caps.has_child_lock:
             entities.append(WinixChildLockSwitch(coordinator))
         # Only where the purifier has no child lock of its own: that one stops the press.
-        if caps.available_attributes and not caps.has_child_lock:
+        if coordinator.offers_virtual_child_lock:
             entities.append(WinixVirtualChildLockSwitch(coordinator))
         if caps.has_child_lock or _is_disabled(hass, _virtual_child_lock_id(coordinator)):
             # Without its switch there would be no way to turn it off.
