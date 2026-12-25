@@ -68,7 +68,8 @@ The rest appear only on purifiers that have the feature.
 
 The filter replacement alert turns on at 10% by default. Change it under **Settings > Devices & Services > Winix Air Purifiers > Configure**.
 
-## Virtual child lock
+<details>
+<summary><b>How the virtual child lock works</b></summary>
 
 For a purifier that has no child lock and whose buttons get pressed by small hands. While the switch is on, the purifier is kept at the power, mode, fan speed and PlasmaWave it had when you turned the switch on. A change made with its buttons is put back a few seconds later.
 
@@ -77,6 +78,8 @@ For a purifier that has no child lock and whose buttons get pressed by small han
 - Changes from the Winix app are put back too. They look the same as a button press.
 - In Auto, the purifier still picks its own fan speed.
 - It can't put back the Wi-Fi button. A purifier taken off Wi-Fi shows as unavailable until someone presses that button again.
+
+</details>
 
 ## Live device updates
 
