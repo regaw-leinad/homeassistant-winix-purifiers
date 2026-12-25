@@ -19,7 +19,9 @@
 </p>
 
 - **Live updates.** Changes made on the purifier or in the Winix app show up in Home Assistant within a second or two.
-- **Scenes and automations that work.** Set several things on a purifier at once and all of them take effect.
+- **No rate limit errors.** Status arrives over a live connection, not through the requests Winix limits.
+- **Scenes and automations that just work.** Set several things on a purifier at once and all of them take effect.
+- **Commands that stick.** Each change is checked on the purifier and sent again if it didn't take.
 - **Any Wi-Fi Winix purifier.** Each one gets entities for the features it has, with no supported-model list to wait on.
 - **Automatic discovery.** Every purifier on the Winix account is added, and ones you add later are picked up too.
 - **Accurate status.** A purifier that is unplugged or off Wi-Fi shows as unavailable, not as its last state.
