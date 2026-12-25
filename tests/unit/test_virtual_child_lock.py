@@ -244,6 +244,35 @@ async def test_the_purifier_changing_its_own_speed_in_auto_is_left_alone(
     assert attributes(fake_winix)["A04"] == "05"
 
 
+@pytest.mark.usefixtures("locked")
+async def test_a_c545_going_to_sleep_in_the_dark_and_waking_up_is_left_alone(
+    hass: HomeAssistant, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    """What a C545 in auto reported with its light sensor covered for 136 s, then uncovered."""
+    await press(hass, fake_winix, A04="06", A07="0")
+    await wait(hass, freezer, 136)
+    assert fake_winix.writes == []
+    assert hass.states.get(fan(hass)).attributes["preset_mode"] == "Auto"
+
+    await press(hass, fake_winix, A04="01", A07="1")
+    await wait(hass, freezer, QUIET * 2)
+
+    assert fake_winix.writes == []
+    assert attributes(fake_winix) == ATTRIBUTES
+
+
+@pytest.mark.usefixtures("locked")
+async def test_a_mode_press_on_a_sleeping_purifier_is_put_back(
+    hass: HomeAssistant, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    await press(hass, fake_winix, A04="06", A07="0")
+    await wait(hass, freezer, QUIET * 2)
+    await press(hass, fake_winix, A03="02")
+    await wait(hass, freezer, QUIET)
+
+    assert fake_winix.writes == [(DEVICE, "A03", "01")]
+
+
 async def test_presses_are_left_alone_while_it_is_off(
     hass: HomeAssistant,
     live_entry: MockConfigEntry,
