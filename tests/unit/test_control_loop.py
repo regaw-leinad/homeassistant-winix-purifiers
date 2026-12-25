@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -32,6 +33,7 @@ class FakePurifier:
         self.changes = 0
         self.checks = 0
         self.settles = 0
+        self.refused: list[str] = []
         self.busy_when_settled: list[bool] = []
         self.reports = True
         self.also: dict[str, dict[str, Any]] = {}
@@ -62,8 +64,9 @@ class FakePurifier:
         if self.on_check is not None:
             asyncio.get_running_loop().call_later(REPORT_DELAY, self.report, self.on_check)
 
-    def settled(self) -> None:
+    def settled(self, refused: Sequence[str]) -> None:
         self.settles += 1
+        self.refused = list(refused)
         self.busy_when_settled.append(self.loop.busy())
 
     def report(self, status: dict[str, Any]) -> None:
@@ -268,6 +271,7 @@ async def test_settles_once_for_asks_that_arrive_together(purifier: FakePurifier
 
     assert purifier.settles == 1
     assert purifier.busy_when_settled == [False]
+    assert purifier.refused == []
 
 
 async def test_settles_when_there_was_nothing_to_send(purifier: FakePurifier) -> None:
@@ -278,16 +282,39 @@ async def test_settles_when_there_was_nothing_to_send(purifier: FakePurifier) ->
     assert purifier.settles == 1
 
 
-async def test_settles_after_giving_up(purifier: FakePurifier) -> None:
+async def test_settles_after_giving_up_and_says_what_the_purifier_refused(
+    purifier: FakePurifier,
+) -> None:
+    purifier.reports = False
+    purifier.on_check = {"airflow": "01", "plasmawave": "0"}
+
+    results = await asyncio.gather(
+        purifier.loop.want({"airflow": "03"}),
+        purifier.loop.want({"plasmawave": "0"}),
+        return_exceptions=True,
+    )
+    await asyncio.sleep(0)
+
+    assert isinstance(results[0], NotAppliedError)
+    assert purifier.settles == 1
+    assert purifier.busy_when_settled == [False]
+    assert purifier.refused == ["airflow"]
+
+
+async def test_what_was_refused_is_not_carried_into_the_next_run(purifier: FakePurifier) -> None:
     purifier.reports = False
     purifier.on_check = {"airflow": "01"}
-
     with pytest.raises(NotAppliedError):
         await purifier.loop.want({"airflow": "03"})
     await asyncio.sleep(0)
+    purifier.reports = True
+    purifier.on_check = None
 
-    assert purifier.settles == 1
-    assert purifier.busy_when_settled == [False]
+    await purifier.loop.want({"plasmawave": "0"})
+    await asyncio.sleep(0)
+
+    assert purifier.settles == 2
+    assert purifier.refused == []
 
 
 async def test_settles_after_a_rejected_command(purifier: FakePurifier) -> None:
@@ -298,6 +325,7 @@ async def test_settles_after_a_rejected_command(purifier: FakePurifier) -> None:
     await asyncio.sleep(0)
 
     assert purifier.settles == 1
+    assert purifier.refused == []
     assert not purifier.loop.busy()
 
 

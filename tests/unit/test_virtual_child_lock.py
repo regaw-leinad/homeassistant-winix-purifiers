@@ -15,7 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.winix_purifiers.const import DEFAULT_SCAN_INTERVAL, DOMAIN
 from custom_components.winix_purifiers.control_loop import ControlSettings
-from custom_components.winix_purifiers.coordinator import HOLD_SETTINGS
+from custom_components.winix_purifiers.settings_hold import HoldSettings
 
 from .conftest import C545_ATTRIBUTES, entity_id, setup_integration, winix_device
 from .fake_live import FakeLive
@@ -28,7 +28,7 @@ UNIQUE_ID = "winix_purifiers_a1b2c3d4e5f6"
 LOCK_UNIQUE_ID = f"{UNIQUE_ID}_virtual_child_lock"
 # On, in Auto at low speed, PlasmaWave on.
 ATTRIBUTES = {**C545_ATTRIBUTES, "A03": "01", "A04": "01"}
-QUIET = HOLD_SETTINGS.quiet
+QUIET = HoldSettings().quiet
 ATTEMPTS = ControlSettings().max_attempts
 # Long enough for every retry and the reading after each one.
 A_WHILE = 90
@@ -434,7 +434,7 @@ async def test_power_dropped_while_turning_back_on_still_ends_as_it_was(
 
 
 @pytest.mark.usefixtures("locked")
-async def test_winix_refusing_the_command_is_logged_and_does_not_break_the_lock(
+async def test_a_winix_outage_does_not_make_it_give_up(
     hass: HomeAssistant,
     fake_winix: FakeWinix,
     freezer: FrozenDateTimeFactory,
@@ -442,18 +442,114 @@ async def test_winix_refusing_the_command_is_logged_and_does_not_break_the_lock(
 ) -> None:
     fake_winix.fail_until_healed(DEVICE, "control", 500)
     await press(hass, fake_winix, A07="0")
-    await wait(hass, freezer, QUIET)
-    await wait(hass, freezer, QUIET)
+    for _ in range(4):
+        await wait(hass, freezer, QUIET)
 
     assert fake_winix.writes == []
-    assert sum("could not put settings back: HTTP 500" in w for w in warnings(caplog)) == 2
-    assert sum("keeping what the purifier reports" in w for w in warnings(caplog)) == 1
+    assert sum("could not put settings back: HTTP 500" in w for w in warnings(caplog)) == 4
+    assert not any("keeping what the purifier reports" in w for w in warnings(caplog))
 
     fake_winix.heal(DEVICE)
-    await press(hass, fake_winix, A03="02")
     await wait(hass, freezer, QUIET)
 
-    assert fake_winix.writes == [(DEVICE, "A03", "01")]
+    assert fake_winix.writes == [(DEVICE, "A07", "1")]
+    assert attributes(fake_winix) == ATTRIBUTES
+
+
+@pytest.mark.usefixtures("locked")
+async def test_a_long_winix_outage_makes_it_rest_instead_of_hammering(
+    hass: HomeAssistant,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    settings = HoldSettings()
+    fake_winix.fail_until_healed(DEVICE, "control", 500)
+    await press(hass, fake_winix, A07="0")
+    for _ in range(settings.max_restores * 3):
+        await wait(hass, freezer, QUIET)
+
+    tries = sum("could not put settings back" in w for w in warnings(caplog))
+    assert tries == settings.max_restores
+    assert sum("resting" in w for w in warnings(caplog)) == 1
+
+    fake_winix.heal(DEVICE)
+    await pass_time(hass, freezer, int(settings.window))
+
+    assert attributes(fake_winix) == ATTRIBUTES
+
+
+@pytest.mark.usefixtures("locked")
+async def test_it_turns_itself_off_when_its_switch_is_disabled(
+    hass: HomeAssistant,
+    live_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    er.async_get(hass).async_update_entity(lock(hass), disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.config_entries.async_reload(live_entry.entry_id)
+    await hass.async_block_till_done()
+
+    await press(hass, fake_winix, A07="0")
+    await wait(hass, freezer, QUIET * 2)
+    assert fake_winix.writes == []
+
+    er.async_get(hass).async_update_entity(lock(hass), disabled_by=None)
+    await hass.config_entries.async_reload(live_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(lock(hass)).state == STATE_OFF
+
+
+async def test_a_lock_saved_for_a_purifier_with_a_child_lock_of_its_own_is_dropped(
+    hass: HomeAssistant,
+    live_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+    hass_storage: dict[str, Any],
+) -> None:
+    key = f"{DOMAIN}.{live_entry.entry_id}.holds"
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {"a1b2c3d4e5f6": {"held": {"power": "1", "mode": "01", "plasmawave": "1"}}},
+    }
+    fake_winix.add_device(DEVICE, {**ATTRIBUTES, "A08": "0"})
+    await setup_integration(hass, live_entry)
+
+    await press(hass, fake_winix, A07="0")
+    await wait(hass, freezer, QUIET * 2)
+
+    assert fake_winix.writes == []
+    assert hass_storage[key]["data"] == {}
+
+
+async def test_a_saved_lock_waits_for_a_purifier_that_is_offline_at_startup(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+    hass_storage: dict[str, Any],
+) -> None:
+    key = f"{DOMAIN}.{config_entry.entry_id}.holds"
+    held = {"power": "1", "mode": "01", "airflow": "01", "plasmawave": "1"}
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {"a1b2c3d4e5f6": {"held": held}},
+    }
+    fake_winix.devices[DEVICE].connected = False
+    await setup_integration(hass, config_entry)
+
+    fake_winix.devices[DEVICE].connected = True
+    attributes(fake_winix)["A07"] = "0"
+    await wait(hass, freezer, POLL)
+    assert hass.states.get(lock(hass)).state == STATE_ON
+
+    await wait(hass, freezer, POLL)
+    await wait(hass, freezer, QUIET)
+    assert attributes(fake_winix) == ATTRIBUTES
 
 
 @pytest.mark.usefixtures("locked")
