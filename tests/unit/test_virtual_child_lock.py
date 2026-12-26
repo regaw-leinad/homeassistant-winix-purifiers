@@ -8,7 +8,13 @@ from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
@@ -271,6 +277,62 @@ async def test_a_mode_press_on_a_sleeping_purifier_is_put_back(
     await wait(hass, freezer, QUIET)
 
     assert fake_winix.writes == [(DEVICE, "A03", "01")]
+
+
+def activity(hass: HomeAssistant) -> str | None:
+    return er.async_get(hass).async_get_entity_id("event", DOMAIN, f"{LOCK_UNIQUE_ID}_activity")
+
+
+@pytest.mark.usefixtures("locked")
+async def test_a_put_back_fires_the_activity_event_with_what_was_put_back(
+    hass: HomeAssistant, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    assert hass.states.get(activity(hass)).state == STATE_UNKNOWN
+
+    await press(hass, fake_winix, A03="02", A07="0")
+    await wait(hass, freezer, QUIET)
+
+    state = hass.states.get(activity(hass))
+    assert state.state != STATE_UNKNOWN
+    assert state.attributes["event_type"] == "put_back"
+    assert state.attributes["settings"] == ["mode", "plasmawave"]
+
+
+@pytest.mark.usefixtures("locked")
+async def test_every_put_back_is_its_own_activity_event(
+    hass: HomeAssistant, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    await press(hass, fake_winix, A07="0")
+    await wait(hass, freezer, QUIET)
+    first = hass.states.get(activity(hass)).state
+
+    await wait(hass, freezer, QUIET * 2)
+    await press(hass, fake_winix, A03="02")
+    await wait(hass, freezer, QUIET)
+
+    state = hass.states.get(activity(hass))
+    assert state.state != first
+    assert state.attributes["settings"] == ["mode"]
+
+
+@pytest.mark.usefixtures("locked")
+async def test_what_the_purifier_does_on_its_own_is_not_activity(
+    hass: HomeAssistant, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    await press(hass, fake_winix, A04="06", A07="0")
+    await wait(hass, freezer, QUIET * 2)
+
+    assert hass.states.get(activity(hass)).state == STATE_UNKNOWN
+
+
+async def test_a_purifier_with_a_child_lock_has_no_activity_event(
+    hass: HomeAssistant, live_entry: MockConfigEntry, fake_winix: FakeWinix
+) -> None:
+    fake_winix.add_device(DEVICE, {**ATTRIBUTES, "A08": "0"})
+
+    await setup_integration(hass, live_entry)
+
+    assert activity(hass) is None
 
 
 async def test_presses_are_left_alone_while_it_is_off(

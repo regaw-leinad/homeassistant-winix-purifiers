@@ -42,6 +42,18 @@
     }
   },
   "entity": {
+    "event": {
+      "virtual_child_lock": {
+        "name": "Aktivität der virtuellen Kindersicherung",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "put_back": "Einstellungen wiederhergestellt"
+            }
+          }
+        }
+      }
+    },
     "switch": {
       "plasmawave": {
         "name": "PlasmaWave"

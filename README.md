@@ -64,7 +64,7 @@ The rest appear only on purifiers that have the feature.
 | PlasmaWave | Switch |
 | Display brightness, timer | Selects |
 | Child lock, pollution lamp, UV | Switches |
-| Virtual child lock | Switch, on purifiers without a child lock |
+| Virtual child lock | Switch, on purifiers without a child lock. Plus an event each time it puts settings back, for Activity and automations |
 | Fan speed, mode, fan RPM | Diagnostics, so changes show in history and graphs |
 | Filter door, filter missing | Diagnostics |
 

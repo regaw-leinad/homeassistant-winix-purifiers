@@ -42,6 +42,18 @@
     }
   },
   "entity": {
+    "event": {
+      "virtual_child_lock": {
+        "name": "Virtual child lock activity",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "put_back": "Settings put back"
+            }
+          }
+        }
+      }
+    },
     "switch": {
       "plasmawave": {
         "name": "PlasmaWave"

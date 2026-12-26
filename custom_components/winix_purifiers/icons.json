@@ -8,6 +8,11 @@
         "default": "mdi:lock-reset"
       }
     },
+    "event": {
+      "virtual_child_lock": {
+        "default": "mdi:lock-reset"
+      }
+    },
     "sensor": {
       "filter_life": {
         "default": "mdi:air-filter"

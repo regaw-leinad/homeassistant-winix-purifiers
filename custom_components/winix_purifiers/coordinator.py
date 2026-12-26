@@ -88,10 +88,22 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         entry.async_on_unload(self._controls.stop)
         # Set before the first report so entities can be built even if none arrives.
         self.data = device_data
+        self._put_back_listeners: list[Callable[[Mapping[str, Any]], None]] = []
         self.hold = create_hold(
             _HeldPurifier(self._reported_settings, self._controls.busy, self._restore)
         )
         entry.async_on_unload(self.hold.stop)
+
+    @property
+    def offers_virtual_child_lock(self) -> bool:
+        """Only where the purifier is known to have no child lock of its own."""
+        caps = self.data.capabilities
+        return bool(caps.available_attributes) and not caps.has_child_lock
+
+    def on_put_back(self, listener: Callable[[Mapping[str, Any]], None]) -> Callable[[], None]:
+        """Calls the listener with what the virtual child lock is putting back."""
+        self._put_back_listeners.append(listener)
+        return lambda: self._put_back_listeners.remove(listener)
 
     @property
     def device_id(self) -> str:
@@ -181,6 +193,8 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         return vars(self._reported)
 
     def _restore(self, changes: Mapping[str, Any]) -> None:
+        for listener in list(self._put_back_listeners):
+            listener(changes)
         self.config_entry.async_create_background_task(
             self.hass, self._send_restore(changes), f"{DOMAIN} hold restore"
         )
