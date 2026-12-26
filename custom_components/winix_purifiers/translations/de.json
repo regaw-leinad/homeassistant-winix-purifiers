@@ -97,6 +97,14 @@
           "manual": "Manuell",
           "sleep": "Schlafen"
         }
+      },
+      "connection": {
+        "name": "Verbindung",
+        "state": {
+          "connected": "Verbunden",
+          "wifi_off": "WLAN ausgeschaltet",
+          "lost": "Verbindung verloren"
+        }
       }
     },
     "binary_sensor": {

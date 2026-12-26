@@ -67,6 +67,7 @@ The rest appear only on purifiers that have the feature.
 | Virtual child lock | Switch, on purifiers without a child lock |
 | Fan speed, mode, fan RPM | Diagnostics, so changes show in history and graphs |
 | Filter door, filter missing | Diagnostics |
+| Connection | Diagnostic. Connected, Wi-Fi turned off, or connection lost |
 
 The filter replacement alert turns on at 10% by default. Change it under **Settings > Devices & Services > Winix Air Purifiers > Configure**.
 
@@ -99,7 +100,7 @@ This is usually the one-session limit. Use a [separate Winix account](#getting-s
 <details>
 <summary><b>A purifier shows as unavailable</b></summary>
 
-Winix reports it isn't connected, usually because it's unplugged or off Wi-Fi. Check it in the Winix app.
+Winix reports it isn't connected. Its **Connection** sensor says which kind: **Wi-Fi turned off** means the purifier closed the connection itself, which is what its Wi-Fi button does, so press that button again. **Connection lost** means it went silent, usually because it's unplugged or the network dropped.
 
 </details>
 

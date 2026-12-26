@@ -131,6 +131,7 @@ async def async_setup_entry(
         entities.append(WinixFilterLifeSensor(coordinator))
         entities.append(WinixFanSpeedSensor(coordinator))
         entities.append(WinixModeSensor(coordinator))
+        entities.append(WinixConnectionSensor(coordinator))
 
         # Model-dependent
         if caps.has_ambient_light:
@@ -290,3 +291,34 @@ class WinixModeSensor(WinixEntity, SensorEntity):
         if status.airflow == Airflow.SLEEP:
             return "sleep"
         return "manual"
+
+
+# Winix's reason when the purifier closed its own connection, as its Wi-Fi button does.
+_CLOSED_BY_PURIFIER = "CLIENT_INITIATED_DISCONNECT"
+
+
+class WinixConnectionSensor(WinixEntity, SensorEntity):
+    """Whether the purifier is connected and, if not, whether its Wi-Fi was turned off."""
+
+    _attr_translation_key = "connection"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["connected", "wifi_off", "lost"]
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
+        super().__init__(coordinator)
+        mac = self.device_data.info.mac.lower()
+        self._attr_unique_id = f"{DOMAIN}_{mac}_connection"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> str | None:
+        data = self.device_data
+        if data.reachable is None:
+            return None
+        if data.reachable:
+            return "connected"
+        return "wifi_off" if data.disconnect_reason == _CLOSED_BY_PURIFIER else "lost"

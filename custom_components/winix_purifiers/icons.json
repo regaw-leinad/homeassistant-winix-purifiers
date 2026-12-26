@@ -21,6 +21,13 @@
       "fan_rpm": {
         "default": "mdi:fan-chevron-up"
       },
+      "connection": {
+        "default": "mdi:wifi",
+        "state": {
+          "wifi_off": "mdi:wifi-off",
+          "lost": "mdi:wifi-alert"
+        }
+      },
       "mode": {
         "default": "mdi:fan-auto",
         "state": {

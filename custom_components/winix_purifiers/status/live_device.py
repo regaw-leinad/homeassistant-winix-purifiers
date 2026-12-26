@@ -105,7 +105,7 @@ class LiveDevice:
                 "%s is not connected to Winix (%s)", name, event.disconnect_reason or "offline"
             )
         self._offline = not event.connected
-        self._device.listener.on_reachable(event.connected)
+        self._device.listener.on_reachable(event.connected, event.disconnect_reason)
 
     def _schedule_report(self) -> None:
         self._report_timer.start(self._settings.report_interval, self._report)
