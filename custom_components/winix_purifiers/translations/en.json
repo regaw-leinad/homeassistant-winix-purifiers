@@ -117,6 +117,13 @@
           "wifi_off": "Wi-Fi turned off",
           "lost": "Connection lost"
         }
+      },
+      "status_updates": {
+        "name": "Status updates",
+        "state": {
+          "live": "Live",
+          "polling": "Polling"
+        }
       }
     },
     "binary_sensor": {

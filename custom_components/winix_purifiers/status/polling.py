@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import math
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,18 +19,36 @@ from ..const import (
     RATE_LIMIT_PAUSE_SECONDS,
     UNREACHABLE_THRESHOLD,
 )
+from .request_window import RequestWindow
 from .source import AvailabilityCallback, StatusReport, WatchedDevice
+from .timer import Timer
 
 _LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class PollingSettings:
+    interval: timedelta
+    # How long after a command to read a purifier ahead of its next poll.
+    refresh_delay: float = 3
+    # Winix blocks a purifier that is read too often. Early reads count toward this too.
+    requests_per_window: int = 8
+    window: float = 600
+
+    @property
+    def early_reads_per_window(self) -> int:
+        """What the limit leaves over once the regular polls are counted."""
+        regular = math.ceil(self.window / self.interval.total_seconds())
+        return max(0, self.requests_per_window - regular)
 
 
 class PollingStatusSource:
     name = "polling"
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, interval: timedelta) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, settings: PollingSettings) -> None:
         self._hass = hass
         self._entry = entry
-        self._interval = interval
+        self._settings = settings
         self._pollers: dict[str, DevicePoller] = {}
 
     async def start(self, on_available: AvailabilityCallback) -> None:
@@ -44,14 +64,14 @@ class PollingStatusSource:
         if previous := self._pollers.pop(device.device_id, None):
             await previous.async_shutdown()
 
-        poller = DevicePoller(self._hass, self._entry, device, self._interval)
+        poller = DevicePoller(self._hass, self._entry, device, self._settings)
         self._pollers[device.device_id] = poller
         # Not first_refresh: one device's Winix hiccup shouldn't hold back the others.
         await poller.async_refresh()
 
     def refresh(self, device_id: str) -> None:
-        # Winix blocks a device after about 10 status requests in 10 minutes, so none are added.
-        return
+        if poller := self._pollers.get(device_id):
+            poller.read_early()
 
 
 class DevicePoller(DataUpdateCoordinator[None]):
@@ -60,21 +80,46 @@ class DevicePoller(DataUpdateCoordinator[None]):
     config_entry: ConfigEntry
 
     def __init__(
-        self, hass: HomeAssistant, entry: ConfigEntry, device: WatchedDevice, interval: timedelta
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        device: WatchedDevice,
+        settings: PollingSettings,
     ) -> None:
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=f"{DOMAIN}_{device.name}",
-            update_interval=interval,
+            update_interval=settings.interval,
         )
         self._device = device
+        self._settings = settings
         self._failures = 0
         self._connected: bool | None = None
         self._paused_until: datetime | None = None
+        self._early_reads = RequestWindow(
+            settings.early_reads_per_window, settings.window, lambda: dt_util.utcnow().timestamp()
+        )
+        self._early_timer = Timer(hass)
         # The coordinator only keeps its timer running while something listens.
         self.async_add_listener(lambda: None)
+
+    def read_early(self) -> None:
+        """Without room for an early read, the next regular poll stands."""
+        if self._early_timer.pending or self._pause_remaining() or self._early_reads.wait():
+            return
+        self._early_reads.record()
+        self._early_timer.start(self._settings.refresh_delay, self._read_now)
+
+    async def async_shutdown(self) -> None:
+        self._early_timer.cancel()
+        await super().async_shutdown()
+
+    def _read_now(self) -> None:
+        self.config_entry.async_create_background_task(
+            self.hass, self.async_refresh(), "winix early read"
+        )
 
     async def _async_update_data(self) -> None:
         if remaining := self._pause_remaining():

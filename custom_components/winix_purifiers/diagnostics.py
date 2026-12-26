@@ -49,9 +49,11 @@ async def async_get_config_entry_diagnostics(
             }
         )
 
+    updates = next((c.updates.current for c in coordinators.values()), None)
     return async_redact_data(
         {
             "config_entry": async_redact_data(dict(entry.data), REDACT_KEYS),
+            "status_updates": updates,
             "devices": devices_data,
         },
         REDACT_KEYS,

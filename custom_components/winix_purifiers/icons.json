@@ -33,6 +33,12 @@
           "lost": "mdi:wifi-alert"
         }
       },
+      "status_updates": {
+        "default": "mdi:flash",
+        "state": {
+          "polling": "mdi:timer-sync-outline"
+        }
+      },
       "mode": {
         "default": "mdi:fan-auto",
         "state": {

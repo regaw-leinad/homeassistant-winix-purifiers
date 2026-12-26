@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,6 +15,9 @@ from .source import AvailabilityCallback, StatusListener, StatusReport, StatusSo
 from .timer import Timer
 
 _LOGGER = logging.getLogger(__name__)
+
+# Given the name of the source now in use, or None while none is.
+ActiveCallback = Callable[[str | None], None]
 
 
 @dataclass(frozen=True)
@@ -59,10 +62,13 @@ class FailoverStatusSource:
         entry: ConfigEntry,
         sources: list[StatusSource],
         settings: FailoverSettings,
+        on_active: ActiveCallback,
     ) -> None:
         self._hass = hass
         self._entry = entry
         self._settings = settings
+        self._on_active = on_active
+        self._active_name: str | None = None
         self._entries = [_Entry(source, Timer(hass)) for source in sources]
         self._watched: dict[str, WatchedDevice] = {}
         self._on_available: AvailabilityCallback = lambda available: None
@@ -147,6 +153,11 @@ class FailoverStatusSource:
             for entry in self._entries[active + 1 :]:
                 if entry.started:
                     self._in_background(self._stop_entry(entry))
+
+        name = self.active_name
+        if name != self._active_name:
+            self._active_name = name
+            self._on_active(name)
 
         available = active is not None
         if available == self._available:

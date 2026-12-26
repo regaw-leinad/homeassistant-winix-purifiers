@@ -53,11 +53,13 @@ from .status import (
     FailoverStatusSource,
     LiveSettings,
     LiveStatusSource,
+    PollingSettings,
     PollingStatusSource,
     StatusSource,
     WatchedDevice,
 )
 from .status.timer import Timer
+from .update_mode import POLLING, UpdateMode
 
 HOLD_SETTINGS = HoldSettings()
 
@@ -109,7 +111,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     identity_id = account.identity_id
     winix = WinixSession(account, lambda: _log_in_again(hass, entry))
-    source = _create_status_source(hass, entry, winix)
+    source, updates = _create_status_source(hass, entry, winix)
     holds = HoldStorage(hass, entry.entry_id)
     await holds.async_load()
     entry.async_on_unload(holds.async_save)
@@ -130,7 +132,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
         coordinators[device.device_id] = WinixDeviceCoordinator(
-            hass, entry, device_data, source, _hold_factory(hass, holds, device)
+            hass, entry, device_data, source, updates, _hold_factory(hass, holds, device)
         )
 
     entry.async_on_unload(source.stop)
@@ -160,17 +162,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 def _create_status_source(
     hass: HomeAssistant, entry: ConfigEntry, account: WinixSession
-) -> StatusSource:
+) -> tuple[StatusSource, UpdateMode]:
     scan_interval = max(
         entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL), MIN_SCAN_INTERVAL
     )
-    polling = PollingStatusSource(hass, entry, timedelta(seconds=scan_interval))
+    polling = PollingStatusSource(hass, entry, PollingSettings(timedelta(seconds=scan_interval)))
     if not entry.options.get(CONF_LIVE_UPDATES, DEFAULT_LIVE_UPDATES):
-        return polling
+        return polling, UpdateMode(scan_interval, POLLING)
 
+    updates = UpdateMode(scan_interval)
     stream = WinixEventStream(account, PahoMqttConnector(), entry.data[CONF_CLIENT_INSTANCE_ID])
     live = LiveStatusSource(hass, entry, stream, LiveSettings())
-    return FailoverStatusSource(hass, entry, [live, polling], FailoverSettings())
+    failover = FailoverStatusSource(
+        hass, entry, [live, polling], FailoverSettings(), updates.changed
+    )
+    return failover, updates
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
