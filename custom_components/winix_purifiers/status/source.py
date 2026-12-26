@@ -21,7 +21,9 @@ class StatusReport:
 class StatusListener(Protocol):
     def on_status(self, report: StatusReport) -> None: ...
 
-    def on_reachable(self, reachable: bool) -> None: ...
+    def on_reachable(self, reachable: bool, reason: str | None = None) -> None:
+        """Reason is what Winix gave for a disconnect, when it gave one."""
+        ...
 
 
 @dataclass(frozen=True)

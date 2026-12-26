@@ -43,9 +43,9 @@ class _OnlyWhenActive:
         if self.failover.active_index == self.index:
             self.listener.on_status(report)
 
-    def on_reachable(self, reachable: bool) -> None:
+    def on_reachable(self, reachable: bool, reason: str | None = None) -> None:
         if self.failover.active_index == self.index:
-            self.listener.on_reachable(reachable)
+            self.listener.on_reachable(reachable, reason)
 
 
 class FailoverStatusSource:

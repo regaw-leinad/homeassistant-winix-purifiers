@@ -76,11 +76,13 @@ class FakeLive:
     def sensors(self, device_id: str, attributes: dict[str, str]) -> None:
         self.status(device_id, attributes, api_no="A220")
 
-    def presence(self, device_id: str, connected: bool) -> None:
+    def presence(
+        self, device_id: str, connected: bool, reason: str = "MQTT_KEEP_ALIVE_TIMEOUT"
+    ) -> None:
         state = "connected" if connected else "disconnected"
         body: dict[str, Any] = {"eventType": state, "timestamp": 1797894351601}
         if not connected:
-            body["disconnectReason"] = "MQTT_KEEP_ALIVE_TIMEOUT"
+            body["disconnectReason"] = reason
         self.publish(
             f"users/{self.identity_id}/Winix/Conn/AwsEventsPresence/{state}/{device_id}", body
         )

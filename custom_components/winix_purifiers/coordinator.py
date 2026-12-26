@@ -57,6 +57,8 @@ class WinixDeviceData:
     capabilities: ModelCapabilities
     client: WinixDeviceClient
     reachable: bool | None = None
+    # What Winix gave as the reason while the purifier is not reachable, if it gave one.
+    disconnect_reason: str | None = None
     has_received_data: bool = False
 
 
@@ -117,6 +119,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             setattr(self._reported, name, value)
 
         data.reachable = True
+        data.disconnect_reason = None
         if report.complete:
             data.has_received_data = True
             if not data.capabilities.available_attributes:
@@ -127,10 +130,13 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         self.hold.reported()
 
     @callback
-    def on_reachable(self, reachable: bool) -> None:
-        if reachable == self.data.reachable:
+    def on_reachable(self, reachable: bool, reason: str | None = None) -> None:
+        # A source that only notices the silence must not erase the reason Winix gave.
+        reason = None if reachable else reason or self.data.disconnect_reason
+        if reachable == self.data.reachable and reason == self.data.disconnect_reason:
             return
         self.data.reachable = reachable
+        self.data.disconnect_reason = reason
         self.async_update_listeners()
 
     @callback

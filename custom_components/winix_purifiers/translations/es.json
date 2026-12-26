@@ -109,6 +109,14 @@
           "manual": "Manual",
           "sleep": "Dormir"
         }
+      },
+      "connection": {
+        "name": "Conexión",
+        "state": {
+          "connected": "Conectado",
+          "wifi_off": "Wi-Fi apagado",
+          "lost": "Conexión perdida"
+        }
       }
     },
     "binary_sensor": {

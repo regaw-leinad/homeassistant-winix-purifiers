@@ -44,6 +44,7 @@ async def async_get_config_entry_diagnostics(
                 "reported_attributes": sorted(device_data.capabilities.available_attributes),
                 "status": asdict(device_data.status),
                 "reachable": device_data.reachable,
+                "disconnect_reason": device_data.disconnect_reason,
                 "has_received_data": device_data.has_received_data,
             }
         )
