@@ -53,6 +53,7 @@ from .status import (
     FailoverStatusSource,
     LiveSettings,
     LiveStatusSource,
+    PollingSettings,
     PollingStatusSource,
     StatusSource,
     WatchedDevice,
@@ -164,7 +165,7 @@ def _create_status_source(
     scan_interval = max(
         entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL), MIN_SCAN_INTERVAL
     )
-    polling = PollingStatusSource(hass, entry, timedelta(seconds=scan_interval))
+    polling = PollingStatusSource(hass, entry, PollingSettings(timedelta(seconds=scan_interval)))
     if not entry.options.get(CONF_LIVE_UPDATES, DEFAULT_LIVE_UPDATES):
         return polling
 
