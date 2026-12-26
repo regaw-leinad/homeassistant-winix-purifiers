@@ -29,6 +29,7 @@ from .const import DOMAIN
 from .control_loop import ControlLoop, ControlSettings, NotAppliedError
 from .settings_hold import HeldPurifier, Hold
 from .status import StatusReport, StatusSource
+from .update_mode import UpdateMode
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +77,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         entry: ConfigEntry,
         device_data: WinixDeviceData,
         source: StatusSource,
+        updates: UpdateMode,
         create_hold: HoldFactory,
     ) -> None:
         super().__init__(
@@ -85,6 +87,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             name=f"{DOMAIN}_{device_data.info.device_alias}_state",
         )
         self._source = source
+        self.updates = updates
         self._reported = replace(device_data.status)
         self._controls = ControlLoop(self, self, CONTROL_SETTINGS)
         entry.async_on_unload(self._controls.stop)

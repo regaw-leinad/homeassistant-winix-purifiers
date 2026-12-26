@@ -68,6 +68,7 @@ The rest appear only on purifiers that have the feature.
 | Fan speed, mode, fan RPM | Diagnostics, so changes show in history and graphs |
 | Filter door, filter missing | Diagnostics |
 | Connection | Diagnostic. Connected, Wi-Fi turned off, or connection lost |
+| Status updates | Diagnostic. Live or polling |
 
 The filter replacement alert turns on at 10% by default. Change it under **Settings > Devices & Services > Winix Air Purifiers > Configure**.
 
@@ -101,6 +102,13 @@ This is usually the one-session limit. Use a [separate Winix account](#getting-s
 <summary><b>A purifier shows as unavailable</b></summary>
 
 Winix reports it isn't connected. Its **Connection** sensor says which kind: **Wi-Fi turned off** means the purifier closed the connection itself, which is what its Wi-Fi button does, so press that button again. **Connection lost** means it went silent, usually because it's unplugged or the network dropped.
+
+</details>
+
+<details>
+<summary><b>Changes take a while to show up</b></summary>
+
+Check a purifier's **Status updates** sensor. **Live** means changes arrive within a second or two. **Polling** means the live connection to Winix is down, so purifiers are checked on the polling interval until it returns. The log says when it switches either way.
 
 </details>
 
