@@ -113,3 +113,41 @@ async def test_winix_outage_during_a_refresh_changes_nothing(
     assert config_entry.state is ConfigEntryState.LOADED
     assert hass.states.get(entity_id(hass, "fan", fan_unique_id(OFFICE_MAC))) is not None
     assert filter_life(hass) == "60"
+
+
+@pytest.mark.parametrize("product_group", ["Deh01", "Acn01"])
+@pytest.mark.usefixtures("mock_account")
+async def test_a_winix_device_that_is_not_a_purifier_is_left_out(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    account_devices: list[WinixDevice],
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    product_group: str,
+) -> None:
+    other = replace(winix_device(BEDROOM, "Basement", BEDROOM_MAC), product_group=product_group)
+    account_devices.append(other)
+
+    await setup_integration(hass, config_entry)
+    await advance(hass, freezer, REFRESH_SECONDS)
+
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id("fan", DOMAIN, fan_unique_id(BEDROOM_MAC)) is None
+    assert hass.states.get(entity_id(hass, "fan", fan_unique_id(OFFICE_MAC))) is not None
+    assert "Skipping Basement" in caplog.text
+    assert "reloading" not in caplog.text
+
+
+@pytest.mark.parametrize("product_group", ["Air01", "AIir11", ""])
+@pytest.mark.usefixtures("mock_account")
+async def test_every_purifier_group_is_added(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    account_devices: list[WinixDevice],
+    product_group: str,
+) -> None:
+    account_devices[0] = replace(account_devices[0], product_group=product_group)
+
+    await setup_integration(hass, config_entry)
+
+    assert hass.states.get(entity_id(hass, "fan", fan_unique_id(OFFICE_MAC))) is not None

@@ -14,6 +14,16 @@ from .api import WinixDevice
 from .const import DOMAIN, LOGGER
 from .coordinator import WinixDeviceCoordinator
 
+NOT_PURIFIER_GROUPS = ("deh", "acn")
+
+
+def is_purifier(device: WinixDevice) -> bool:
+    return not device.product_group.lower().startswith(NOT_PURIFIER_GROUPS)
+
+
+def only_purifiers(devices: list[WinixDevice]) -> list[WinixDevice]:
+    return [device for device in devices if is_purifier(device)]
+
 
 class DeviceSource(Protocol):
     async def get_devices(self) -> list[WinixDevice]: ...
@@ -34,7 +44,7 @@ class DeviceListRefresher:
 
     async def refresh(self, _now: datetime | None = None) -> None:
         try:
-            devices = await self._source.get_devices()
+            devices = only_purifiers(await self._source.get_devices())
         except Exception as err:  # noqa: BLE001
             LOGGER.debug("Could not refresh the purifier list (%s: %s)", type(err).__name__, err)
             return

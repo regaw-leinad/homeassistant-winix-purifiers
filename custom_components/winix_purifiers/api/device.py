@@ -100,6 +100,7 @@ class WinixDevice:
     mac: str
     device_alias: str
     model_name: str
+    product_group: str = ""
     mcu_ver: str = ""
     wifi_ver: str = ""
     device_loc_code: str = ""

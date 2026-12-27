@@ -159,6 +159,7 @@ class WinixAccount:
                     mac=raw.get("mac", ""),
                     device_alias=raw.get("deviceAlias", ""),
                     model_name=raw.get("modelName", ""),
+                    product_group=raw.get("productGroup", ""),
                     mcu_ver=raw.get("mcuVer", ""),
                     wifi_ver=raw.get("wifiVer", ""),
                     device_loc_code=raw.get("deviceLocCode", ""),

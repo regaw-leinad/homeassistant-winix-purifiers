@@ -88,8 +88,8 @@ async def test_connected_device_reports_device_state(
     fan = hass.states.get(living_fan(hass))
     assert fan.state == STATE_ON
     assert fan.attributes["percentage"] == 50
-    air_quality = entity_id(hass, "sensor", "winix_purifiers_a1b2c3d4e5f6_air_quality")
-    assert hass.states.get(air_quality).state == "108"
+    gas_sensor = entity_id(hass, "sensor", "winix_purifiers_a1b2c3d4e5f6_gas_sensor")
+    assert hass.states.get(gas_sensor).state == "108"
 
 
 async def test_offline_device_is_unavailable_and_status_is_never_fetched(
@@ -292,8 +292,8 @@ async def test_unknown_attribute_value_does_not_fail_the_poll(
     await setup_integration(hass, config_entry)
 
     assert hass.states.get(living_fan(hass)).state == STATE_ON
-    air_quality = entity_id(hass, "sensor", "winix_purifiers_a1b2c3d4e5f6_air_quality")
-    assert hass.states.get(air_quality).state == "108"
+    gas_sensor = entity_id(hass, "sensor", "winix_purifiers_a1b2c3d4e5f6_gas_sensor")
+    assert hass.states.get(gas_sensor).state == "108"
 
 
 async def test_device_failing_during_setup_does_not_block_the_others(

@@ -149,17 +149,18 @@ async def test_pm10_sensor_only_for_a_measurement(
 @pytest.mark.parametrize(
     ("attributes", "expected"),
     [
-        pytest.param({"S07": "02", "S08": "108"}, "108", id="gas sensor value"),
-        pytest.param({"S07": "03"}, "150", id="gas sensor level"),
-        pytest.param({"A05": "04"}, "200", id="AQI level, no gas sensor"),
-        pytest.param({"S07": "0.9"}, "25", id="decimal level: good"),
-        pytest.param({"S07": "1.1"}, "75", id="decimal level: fair"),
-        pytest.param({"S07": "2.4"}, "150", id="decimal level: poor"),
-        pytest.param({"S07": "3.5"}, "200", id="decimal level: very poor"),
+        pytest.param({"S07": "01", "S08": "125"}, "good", id="good whatever the gas sensor reads"),
+        pytest.param({"S07": "02"}, "fair", id="gas sensor level"),
+        pytest.param({"S07": "03"}, "poor", id="poor"),
+        pytest.param({"A05": "04"}, "very_poor", id="AQI level, no gas sensor"),
+        pytest.param({"S07": "0.9"}, "good", id="decimal level: good"),
+        pytest.param({"S07": "1.1"}, "fair", id="decimal level: fair"),
+        pytest.param({"S07": "2.4"}, "poor", id="decimal level: poor"),
+        pytest.param({"S07": "3.5"}, "very_poor", id="decimal level: very poor"),
         pytest.param({"A05": "??"}, STATE_UNKNOWN, id="unreadable"),
     ],
 )
-async def test_air_quality(
+async def test_air_quality_is_the_level_the_purifier_shows(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_winix: FakeWinix,
@@ -171,7 +172,67 @@ async def test_air_quality(
 
     await setup_integration(hass, config_entry)
 
-    assert sensor_state(hass, "air_quality") == expected
+    assert sensor_state(hass, "air_quality_level") == expected
+
+
+async def test_the_gas_sensor_reading_is_its_own_sensor(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
+) -> None:
+    fake_winix.add_device(DEVICE, {**C545_ATTRIBUTES, "S07": "01", "S08": "125"})
+
+    await setup_integration(hass, config_entry)
+
+    assert sensor_state(hass, "gas_sensor") == "125"
+
+
+async def test_a_purifier_without_a_gas_sensor_has_no_gas_sensor(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
+) -> None:
+    attributes = {k: v for k, v in C545_ATTRIBUTES.items() if k not in ("S07", "S08")}
+    fake_winix.add_device(DEVICE, attributes)
+
+    await setup_integration(hass, config_entry)
+
+    assert sensor_state(hass, "air_quality_level") == "good"
+    assert not has_sensor(hass, "gas_sensor")
+
+
+def old_air_quality_sensor(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
+    config_entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "winix_purifiers_a1b2c3d4e5f6_air_quality",
+        config_entry=config_entry,
+        suggested_object_id="living_room_air_quality",
+    )
+
+
+async def test_the_old_air_quality_number_becomes_the_gas_sensor(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
+) -> None:
+    old_air_quality_sensor(hass, config_entry)
+    fake_winix.add_device(DEVICE, {**C545_ATTRIBUTES, "S07": "01", "S08": "125"})
+
+    await setup_integration(hass, config_entry)
+
+    assert hass.states.get("sensor.living_room_gas_sensor").state == "125"
+    assert hass.states.get("sensor.living_room_air_quality").state == "good"
+    assert not has_sensor(hass, "air_quality")
+
+
+async def test_the_old_air_quality_number_is_removed_without_a_gas_sensor(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
+) -> None:
+    old_air_quality_sensor(hass, config_entry)
+    attributes = {k: v for k, v in C545_ATTRIBUTES.items() if k not in ("S07", "S08")}
+    fake_winix.add_device(DEVICE, attributes)
+
+    await setup_integration(hass, config_entry)
+
+    assert hass.states.get("sensor.living_room_air_quality").state == "good"
+    assert not has_sensor(hass, "air_quality")
+    assert not has_sensor(hass, "gas_sensor")
 
 
 async def test_fan_speed_has_no_value_while_off(

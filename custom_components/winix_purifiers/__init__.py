@@ -44,7 +44,8 @@ from .const import (
     MIN_SCAN_INTERVAL,
 )
 from .coordinator import HoldFactory, WinixDeviceCoordinator, WinixDeviceData
-from .device_list import DeviceListRefresher
+from .device_list import DeviceListRefresher, is_purifier, only_purifiers
+from .gas_sensor_migration import migrate_gas_sensor
 from .hold_storage import HoldStorage
 from .session import WinixSession
 from .settings_hold import HoldSettings, SettingsHold
@@ -93,6 +94,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         devices = await _get_devices(account)
     except WinixError as err:
         raise ConfigEntryNotReady(f"Failed to fetch devices: {err}") from err
+
+    for device in devices:
+        if not is_purifier(device):
+            LOGGER.info(
+                "Skipping %s: a %s is not an air purifier", device.device_alias, device.model_name
+            )
+    devices = only_purifiers(devices)
 
     if not devices:
         LOGGER.warning("init:async_setup_entry() no devices found for %s", username)
@@ -144,6 +152,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             for c in coordinators.values()
         )
     )
+
+    for coordinator in coordinators.values():
+        migrate_gas_sensor(hass, coordinator.data.info.mac.lower(), coordinator.data.capabilities)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinators
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
