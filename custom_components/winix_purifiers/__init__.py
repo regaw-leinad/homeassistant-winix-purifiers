@@ -42,6 +42,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     DEFAULT_LIVE_UPDATES,
     DEFAULT_SCAN_INTERVAL,
+    DEVICE_REFRESH_COOLDOWN,
     DEVICE_REFRESH_INTERVAL,
     DOMAIN,
     LOGGER,
@@ -53,7 +54,7 @@ from .coordinator import (
     WinixDeviceCoordinator,
     WinixDeviceData,
 )
-from .device_list import DeviceListRefresher, is_purifier, only_purifiers
+from .device_list import AccountChanges, DeviceListRefresher, is_purifier, only_purifiers
 from .gas_sensor_migration import migrate_gas_sensor
 from .hold_storage import HoldStorage
 from .persistent_child_lock import PersistentChildLock
@@ -66,6 +67,7 @@ from .status import (
     LiveStatusSource,
     PollingSettings,
     PollingStatusSource,
+    PurifierSightings,
     StatusSource,
     WatchedDevice,
 )
@@ -130,7 +132,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     identity_id = account.identity_id
     winix = WinixSession(account, lambda: _log_in_again(hass, entry))
-    source, updates = _create_status_source(hass, entry, winix)
+    changes = AccountChanges(hass, entry, DEVICE_REFRESH_COOLDOWN)
+    source, updates = _create_status_source(hass, entry, winix, changes)
     holds = HoldStorage(hass, entry.entry_id)
     await holds.async_load()
     entry.async_on_unload(holds.async_save)
@@ -190,16 +193,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not coordinator.data.capabilities.available_attributes:
             _reload_when_capabilities_known(hass, entry, coordinator)
 
-    refresher = DeviceListRefresher(hass, entry, winix, coordinators)
+    refresher = DeviceListRefresher(hass, entry, winix, coordinators, changes)
     entry.async_on_unload(
         async_track_time_interval(hass, refresher.refresh, DEVICE_REFRESH_INTERVAL)
     )
+    changes.serve(refresher.refresh)
 
     return True
 
 
 def _create_status_source(
-    hass: HomeAssistant, entry: ConfigEntry, account: WinixSession
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    account: WinixSession,
+    sightings: PurifierSightings,
 ) -> tuple[StatusSource, UpdateMode]:
     scan_interval = max(
         entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL), MIN_SCAN_INTERVAL
@@ -210,7 +217,7 @@ def _create_status_source(
 
     updates = UpdateMode(scan_interval)
     stream = WinixEventStream(account, PahoMqttConnector(), entry.data[CONF_CLIENT_INSTANCE_ID])
-    live = LiveStatusSource(hass, entry, stream, LiveSettings())
+    live = LiveStatusSource(hass, entry, stream, LiveSettings(), sightings)
     failover = FailoverStatusSource(
         hass, entry, [live, polling], FailoverSettings(), updates.changed
     )

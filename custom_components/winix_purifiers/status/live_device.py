@@ -51,12 +51,14 @@ class LiveDevice:
         device: WatchedDevice,
         settings: LiveSettings,
         on_missed_reply: Callable[[], None],
+        on_unregistered: Callable[[], None],
     ) -> None:
         self._hass = hass
         self._entry = entry
         self._device = device
         self._settings = settings
         self._on_missed_reply = on_missed_reply
+        self._on_unregistered = on_unregistered
         self._report_timer = Timer(hass)
         self._refresh_timer = Timer(hass)
         self._reply_timer = Timer(hass)
@@ -148,8 +150,12 @@ class LiveDevice:
 
     def _on_request_error(self, err: WinixApiError) -> None:
         name = self._device.name
-        if isinstance(err, DeviceNotConnectedError | DeviceNotRegisteredError):
+        if isinstance(err, DeviceNotConnectedError):
             self._went_offline()
+            return
+        if isinstance(err, DeviceNotRegisteredError):
+            self._went_offline()
+            self._on_unregistered()
             return
         if not isinstance(err, RateLimitError):
             _LOGGER.debug("%s live status request failed: %s: %s", name, type(err).__name__, err)
