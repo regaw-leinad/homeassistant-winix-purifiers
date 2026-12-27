@@ -55,7 +55,7 @@ On Home Assistant versions before 2026.11, add the same link as a custom reposit
 
 ## What you get
 
-Each purifier shows up as a device with a fan (power, four speeds, Auto and Sleep), filter life and a filter replacement alert.
+Each purifier shows up as a device with a fan (power, the speeds your model has, Auto and Sleep), filter life and a filter replacement alert.
 
 The rest appear only on purifiers that have the feature.
 

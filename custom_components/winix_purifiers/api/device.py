@@ -49,6 +49,7 @@ class Airflow(StrEnum):
     HIGH = "03"
     TURBO = "05"
     SLEEP = "06"
+    SUPER = "08"
 
 
 class AirQuality(StrEnum):
