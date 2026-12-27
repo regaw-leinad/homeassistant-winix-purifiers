@@ -24,6 +24,7 @@ from .events import (
 )
 from .exceptions import (
     DeviceNotConnectedError,
+    DeviceNotRegisteredError,
     InvalidCredentialsError,
     MobileSessionInvalidError,
     NoDataError,
@@ -43,6 +44,7 @@ __all__ = [
     "Attribute",
     "AwsCredentials",
     "DeviceNotConnectedError",
+    "DeviceNotRegisteredError",
     "DeviceStatus",
     "InvalidCredentialsError",
     "MobileSessionInvalidError",

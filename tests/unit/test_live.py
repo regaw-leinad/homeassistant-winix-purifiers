@@ -226,6 +226,27 @@ async def test_a_purifier_winix_refuses_to_ask_is_unavailable_until_it_answers(
     assert hass.states.get(office_fan(hass)).state == STATE_ON
 
 
+# What Winix answered for a C545 after it was removed from the account.
+async def test_a_purifier_winix_no_longer_has_registered_is_unavailable(
+    hass: HomeAssistant,
+    live_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_integration(hass, live_entry)
+    not_registered = {
+        "statusCode": 200,
+        "headers": {"resultCode": "F100", "resultMessage": "device not registered"},
+    }
+    fake_winix.fail_until_healed(OFFICE, "request", not_registered)
+
+    await advance(hass, freezer, LIVE.report_interval)
+
+    assert hass.states.get(office_fan(hass)).state == STATE_UNAVAILABLE
+    assert hass.states.get(living_fan(hass)).state == STATE_ON
+    assert polls(fake_winix) == 0
+
+
 async def test_polling_takes_over_when_no_purifier_answers(
     hass: HomeAssistant,
     live_entry: MockConfigEntry,

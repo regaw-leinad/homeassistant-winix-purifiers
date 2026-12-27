@@ -85,10 +85,11 @@ async def test_the_regular_poll_restarts_its_wait_after_an_early_read(
     await advance(hass, freezer, EARLY)
     after_early = reads(fake_winix)
 
-    await advance(hass, freezer, POLL - 1)
+    # Home Assistant schedules a poll on a whole second, up to a second early.
+    await advance(hass, freezer, POLL - 2)
     assert reads(fake_winix) == after_early
 
-    await advance(hass, freezer, 1)
+    await advance(hass, freezer, 2)
     assert reads(fake_winix) == after_early + 1
 
 
