@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://github.com/regaw-leinad/homeassistant-winix-purifiers/releases"><img src="https://img.shields.io/github/v/release/regaw-leinad/homeassistant-winix-purifiers?style=for-the-badge" alt="Release"></a>
   <a href="https://github.com/regaw-leinad/homeassistant-winix-purifiers/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/regaw-leinad/homeassistant-winix-purifiers/validate.yml?branch=main&style=for-the-badge&label=validate" alt="Validate"></a>
+  <a href="https://github.com/regaw-leinad/homeassistant-winix-purifiers"><img src="https://img.shields.io/github/stars/regaw-leinad/homeassistant-winix-purifiers?style=for-the-badge&logo=github" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/regaw-leinad/homeassistant-winix-purifiers?style=for-the-badge" alt="License"></a>
 </p>
 
@@ -26,7 +27,7 @@
 - **Automatic discovery.** Every purifier on the Winix account is added, and ones you add later are picked up too.
 - **Accurate status.** A purifier that is unplugged or off Wi-Fi shows as unavailable, not as its last state.
 
-Working well for you? A star helps other Winix owners find it.
+Working well for you? [A star on GitHub](https://github.com/regaw-leinad/homeassistant-winix-purifiers) helps other Winix owners find it.
 
 ## Getting started
 
