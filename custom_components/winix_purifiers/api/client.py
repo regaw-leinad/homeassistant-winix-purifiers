@@ -27,7 +27,13 @@ from .device import (
     Plasmawave,
     Power,
 )
-from .exceptions import NoDataError, RateLimitError, UpstreamUnavailableError, WinixApiError
+from .exceptions import (
+    DeviceNotConnectedError,
+    NoDataError,
+    RateLimitError,
+    UpstreamUnavailableError,
+    WinixApiError,
+)
 from .http import get
 
 _LOGGER = logging.getLogger(__name__)
@@ -94,6 +100,8 @@ class WinixDeviceClient:
         """
         data = await self._get(URL_DEVICE_REQUEST_STATUS.format(device_id=self._device_id))
         result_message = data["headers"]["resultMessage"]
+        if "not connected" in result_message.lower():
+            raise DeviceNotConnectedError(result_message, result_message=result_message)
         if _is_error(result_message):
             raise WinixApiError(
                 f"Status request error: {result_message}",

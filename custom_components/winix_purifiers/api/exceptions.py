@@ -47,5 +47,9 @@ class NoDataError(WinixApiError):
     """Winix answered "no data" for the device."""
 
 
+class DeviceNotConnectedError(WinixApiError):
+    """Winix answered "device not connected"."""
+
+
 class MobileSessionInvalidError(WinixApiError):
     """Winix dropped the mobile session, e.g. the account logged in elsewhere."""
