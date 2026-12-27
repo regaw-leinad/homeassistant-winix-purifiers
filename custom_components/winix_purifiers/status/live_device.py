@@ -11,7 +11,14 @@ from dataclasses import dataclass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from ..api import RateLimitError, WinixApiError, WinixEvent, WinixEventApi, WinixPresenceEvent
+from ..api import (
+    DeviceNotConnectedError,
+    RateLimitError,
+    WinixApiError,
+    WinixEvent,
+    WinixEventApi,
+    WinixPresenceEvent,
+)
 from .source import StatusReport, WatchedDevice
 from .timer import Timer
 
@@ -31,6 +38,8 @@ class LiveSettings:
     reconnect_max: float = 300
     # Used when Winix sends no Retry-After.
     rate_limit_pause: float = 600
+    # A reading sent just before a purifier drops off can arrive after Winix says it left.
+    late_report_window: float = 10
 
 
 class LiveDevice:
@@ -50,6 +59,7 @@ class LiveDevice:
         self._report_timer = Timer(hass)
         self._refresh_timer = Timer(hass)
         self._reply_timer = Timer(hass)
+        self._late_report_timer = Timer(hass)
         self._reply: asyncio.Future[None] | None = None
         self._missed_replies = 0
         self._offline = False
@@ -75,6 +85,7 @@ class LiveDevice:
     def pause(self) -> None:
         self._report_timer.cancel()
         self._refresh_timer.cancel()
+        self._late_report_timer.cancel()
         self._settle_reply()
 
     def refresh(self) -> None:
@@ -85,7 +96,7 @@ class LiveDevice:
         if isinstance(event, WinixPresenceEvent):
             self._handle_presence(event)
             return
-        if event.api_no not in _REPORTS:
+        if event.api_no not in _REPORTS or self._late_report_timer.pending:
             return
 
         _LOGGER.debug("%s live %s: %s", name, event.api_no, event.attributes)
@@ -105,6 +116,9 @@ class LiveDevice:
                 "%s is not connected to Winix (%s)", name, event.disconnect_reason or "offline"
             )
         self._offline = not event.connected
+        self._late_report_timer.cancel()
+        if not event.connected:
+            self._late_report_timer.start(self._settings.late_report_window, lambda: None)
         self._device.listener.on_reachable(event.connected, event.disconnect_reason)
 
     def _schedule_report(self) -> None:
@@ -133,6 +147,9 @@ class LiveDevice:
 
     def _on_request_error(self, err: WinixApiError) -> None:
         name = self._device.name
+        if isinstance(err, DeviceNotConnectedError):
+            self._went_offline()
+            return
         if not isinstance(err, RateLimitError):
             _LOGGER.debug("%s live status request failed: %s: %s", name, type(err).__name__, err)
             return
@@ -144,6 +161,12 @@ class LiveDevice:
             name,
             pause,
         )
+
+    def _went_offline(self) -> None:
+        if not self._offline:
+            _LOGGER.warning("%s is not connected to Winix (offline)", self._device.name)
+        self._offline = True
+        self._device.listener.on_reachable(False)
 
     def _wait_for_reply(self) -> asyncio.Future[None]:
         self._settle_reply()

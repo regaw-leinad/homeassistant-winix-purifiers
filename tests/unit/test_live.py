@@ -204,6 +204,28 @@ async def test_a_purifier_that_stops_answering_turns_unavailable(
     assert hass.states.get(office_fan(hass)).state == STATE_ON
 
 
+async def test_a_purifier_winix_refuses_to_ask_is_unavailable_until_it_answers(
+    hass: HomeAssistant,
+    live_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await setup_integration(hass, live_entry)
+    fake_winix.devices[OFFICE].connected = False
+
+    await advance(hass, freezer, LIVE.report_interval)
+
+    assert hass.states.get(office_fan(hass)).state == STATE_UNAVAILABLE
+    assert hass.states.get(living_fan(hass)).state == STATE_ON
+    assert logged(caplog, "Office is not connected to Winix (offline)") == 1
+    assert polls(fake_winix) == 0
+
+    fake_winix.devices[OFFICE].connected = True
+    await advance(hass, freezer, LIVE.report_interval)
+    assert hass.states.get(office_fan(hass)).state == STATE_ON
+
+
 async def test_polling_takes_over_when_no_purifier_answers(
     hass: HomeAssistant,
     live_entry: MockConfigEntry,

@@ -23,6 +23,7 @@ from .events import (
     parse_event,
 )
 from .exceptions import (
+    DeviceNotConnectedError,
     InvalidCredentialsError,
     MobileSessionInvalidError,
     NoDataError,
@@ -41,6 +42,7 @@ __all__ = [
     "AirQuality",
     "Attribute",
     "AwsCredentials",
+    "DeviceNotConnectedError",
     "DeviceStatus",
     "InvalidCredentialsError",
     "MobileSessionInvalidError",

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.winix_purifiers.const import DOMAIN
+from custom_components.winix_purifiers.status import LiveSettings
 
 from .conftest import C545_ATTRIBUTES, entity_id, setup_integration, winix_device
 from .fake_live import FakeLive
@@ -90,6 +93,45 @@ async def test_it_is_connected_again_when_the_purifier_comes_back(
 
     assert connection(hass) == "connected"
     assert fan(hass) == STATE_ON
+
+
+async def test_a_reading_that_lands_just_after_the_disconnect_does_not_bring_it_back(
+    hass: HomeAssistant, live: FakeLive
+) -> None:
+    await disconnect(hass, live, "CLIENT_INITIATED_DISCONNECT")
+
+    live.sensors(DEVICE, {"S07": "1.1", "S08": "108", "S14": "219"})
+    await hass.async_block_till_done()
+
+    assert connection(hass) == "wifi_off"
+    assert fan(hass) == STATE_UNAVAILABLE
+
+
+async def test_a_reading_well_after_the_disconnect_brings_it_back(
+    hass: HomeAssistant, live: FakeLive, freezer: FrozenDateTimeFactory
+) -> None:
+    await disconnect(hass, live, "CLIENT_INITIATED_DISCONNECT")
+
+    freezer.tick(timedelta(seconds=LiveSettings().late_report_window))
+    async_fire_time_changed(hass)
+    live.status(DEVICE, C545_ATTRIBUTES)
+    await hass.async_block_till_done()
+
+    assert connection(hass) == "connected"
+    assert fan(hass) == STATE_ON
+
+
+async def test_wifi_turned_off_is_kept_when_winix_refuses_the_next_check_in(
+    hass: HomeAssistant, live: FakeLive, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    fake_winix.devices[DEVICE].connected = False
+    await disconnect(hass, live, "CLIENT_INITIATED_DISCONNECT")
+
+    freezer.tick(timedelta(seconds=LiveSettings().report_interval))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert connection(hass) == "wifi_off"
 
 
 async def test_wifi_turned_off_is_kept_when_the_purifier_is_later_only_noticed_silent(
