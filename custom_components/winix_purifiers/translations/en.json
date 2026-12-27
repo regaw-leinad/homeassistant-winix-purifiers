@@ -76,9 +76,9 @@
         "name": "Air quality",
         "state": {
           "good": "Good",
+          "average": "Average",
           "fair": "Fair",
-          "poor": "Poor",
-          "very_poor": "Very poor"
+          "poor": "Poor"
         }
       },
       "gas_sensor": {

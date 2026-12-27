@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+from typing import Any
 from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntry
@@ -13,6 +14,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
 
 from .api import (
     Airflow,
@@ -31,6 +33,8 @@ from .api import (
     WinixError,
     WinixEventStream,
 )
+from .catalog import CHECK_INTERVAL as CATALOG_CHECK_INTERVAL
+from .catalog import ModelCatalog
 from .config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
 from .const import (
     CONF_CLIENT_INSTANCE_ID,
@@ -123,6 +127,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     holds = HoldStorage(hass, entry.entry_id)
     await holds.async_load()
     entry.async_on_unload(holds.async_save)
+    catalog = ModelCatalog(_catalog_store(hass, entry.entry_id), winix.get_model_catalog)
+    await catalog.load()
+    await catalog.refresh_if_stale()
+    entry.async_on_unload(
+        async_track_time_interval(hass, catalog.refresh_if_stale, CATALOG_CHECK_INTERVAL)
+    )
 
     coordinators: dict[str, WinixDeviceCoordinator] = {}
     for device in devices:
@@ -137,6 +147,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ),
             capabilities=ModelCapabilities(model_name=device.model_name),
             client=WinixDeviceClient(session, device.device_id, identity_id),
+            catalog=catalog,
         )
 
         coordinators[device.device_id] = WinixDeviceCoordinator(
@@ -199,6 +210,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await HoldStorage(hass, entry.entry_id).async_remove()
+    await _catalog_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(
@@ -285,6 +297,10 @@ async def _get_devices(account: WinixAccount) -> list[WinixDevice]:
         return await account.get_devices()
     except WinixError as err:
         raise ConfigEntryNotReady(f"Failed to fetch devices: {err}") from err
+
+
+def _catalog_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.model_catalog")
 
 
 def _hold_factory(hass: HomeAssistant, holds: HoldStorage, device: WinixDevice) -> HoldFactory:

@@ -25,6 +25,7 @@ from .api import (
     WinixDevice,
     WinixDeviceClient,
 )
+from .catalog import ModelCatalog
 from .const import DOMAIN
 from .control_loop import ControlLoop, ControlSettings, NotAppliedError
 from .settings_hold import HeldPurifier, Hold
@@ -57,6 +58,7 @@ class WinixDeviceData:
     status: DeviceStatus
     capabilities: ModelCapabilities
     client: WinixDeviceClient
+    catalog: ModelCatalog
     reachable: bool | None = None
     # What Winix gave as the reason while the purifier is not reachable, if it gave one.
     disconnect_reason: str | None = None

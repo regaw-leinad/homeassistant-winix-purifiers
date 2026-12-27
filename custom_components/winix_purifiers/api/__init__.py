@@ -13,6 +13,7 @@ from .device import (
     Plasmawave,
     Power,
     WinixDevice,
+    WinixModel,
 )
 from .event_stream import MqttConnection, MqttConnector, WinixEventStream
 from .events import (
@@ -66,6 +67,7 @@ __all__ = [
     "WinixAuthError",
     "WinixAuthResponse",
     "WinixDevice",
+    "WinixModel",
     "WinixDeviceClient",
     "WinixError",
     "WinixEvent",

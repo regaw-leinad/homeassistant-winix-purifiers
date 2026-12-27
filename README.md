@@ -61,13 +61,13 @@ The rest appear only on purifiers that have the feature.
 
 | Entities | Notes |
 |----------|-------|
-| Air quality | Plus PM1, PM2.5, PM10, carbon dioxide and air purification index on purifiers that measure them |
+| Air quality | Good, Average, Fair or Poor, the level the purifier's light shows. Plus PM1, PM2.5, PM10, carbon dioxide and air purification index on purifiers that measure them |
 | Ambient light | Lux |
 | PlasmaWave | Switch |
 | Display brightness, timer | Selects |
 | Child lock, pollution lamp, UV | Switches |
 | Virtual child lock | Switch, on purifiers without a child lock. Plus an event each time it puts settings back, for Activity and automations |
-| Fan speed, mode, fan RPM | Diagnostics, so changes show in history and graphs |
+| Fan speed, mode, fan RPM, gas sensor | Diagnostics, so changes show in history and graphs |
 | Filter door, filter missing | Diagnostics |
 | Connection | Diagnostic. Connected, Wi-Fi turned off, or connection lost |
 | Status updates | Diagnostic. Live or polling |

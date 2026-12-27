@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.winix_purifiers.api import WinixModel
 from custom_components.winix_purifiers.const import DOMAIN
 
 from .conftest import C545_ATTRIBUTES, entity_id, setup_integration, winix_device
@@ -149,14 +150,15 @@ async def test_pm10_sensor_only_for_a_measurement(
 @pytest.mark.parametrize(
     ("attributes", "expected"),
     [
-        pytest.param({"S07": "01", "S08": "125"}, "good", id="good whatever the gas sensor reads"),
-        pytest.param({"S07": "02"}, "fair", id="gas sensor level"),
-        pytest.param({"S07": "03"}, "poor", id="poor"),
-        pytest.param({"A05": "04"}, "very_poor", id="AQI level, no gas sensor"),
-        pytest.param({"S07": "0.9"}, "good", id="decimal level: good"),
-        pytest.param({"S07": "1.1"}, "fair", id="decimal level: fair"),
-        pytest.param({"S07": "2.4"}, "poor", id="decimal level: poor"),
-        pytest.param({"S07": "3.5"}, "very_poor", id="decimal level: very poor"),
+        pytest.param({"A05": "01", "S08": "125"}, "good", id="good whatever the gas sensor reads"),
+        pytest.param({"A05": "02"}, "fair", id="fair"),
+        pytest.param({"A05": "03"}, "poor", id="poor"),
+        pytest.param({"A05": "04"}, "poor", id="a fourth level without the catalog"),
+        pytest.param({"A05": "01", "S07": "03"}, "good", id="AQI over the gas sensor's level"),
+        pytest.param({"S07": "02"}, "fair", id="gas sensor level when there is no AQI"),
+        pytest.param({"A05": "0.9"}, "good", id="decimal level: good"),
+        pytest.param({"A05": "1.1"}, "fair", id="decimal level: fair"),
+        pytest.param({"A05": "2.4"}, "poor", id="decimal level: poor"),
         pytest.param({"A05": "??"}, STATE_UNKNOWN, id="unreadable"),
     ],
 )
@@ -169,6 +171,39 @@ async def test_air_quality_is_the_level_the_purifier_shows(
 ) -> None:
     base = {k: v for k, v in C545_ATTRIBUTES.items() if k not in ("A05", "S07", "S08")}
     fake_winix.add_device(DEVICE, {**base, **attributes})
+
+    await setup_integration(hass, config_entry)
+
+    assert sensor_state(hass, "air_quality_level") == expected
+
+
+THREE_LEVELS = "01:Good/02:Fair/03:Poor"
+FOUR_LEVELS = "01:Good/02:Fair/03:Poor/04:Very Poor"
+
+
+@pytest.mark.parametrize(
+    ("levels", "aqi", "expected"),
+    [
+        pytest.param(THREE_LEVELS, "02", "fair", id="three levels: second"),
+        pytest.param(THREE_LEVELS, "03", "poor", id="three levels: worst"),
+        pytest.param(THREE_LEVELS, "04", STATE_UNKNOWN, id="three levels: off the scale"),
+        pytest.param(FOUR_LEVELS, "01", "good", id="four levels: best"),
+        pytest.param(FOUR_LEVELS, "02", "average", id="four levels: second"),
+        pytest.param(FOUR_LEVELS, "03", "fair", id="four levels: third"),
+        pytest.param(FOUR_LEVELS, "04", "poor", id="four levels: worst"),
+    ],
+)
+async def test_air_quality_is_named_like_the_winix_app_names_the_models_levels(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    catalog_models: list[WinixModel],
+    levels: str,
+    aqi: str,
+    expected: str,
+) -> None:
+    catalog_models.append(WinixModel(model_id="C545", labels={"A05": levels}))
+    fake_winix.add_device(DEVICE, {**C545_ATTRIBUTES, "A05": aqi})
 
     await setup_integration(hass, config_entry)
 

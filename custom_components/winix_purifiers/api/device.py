@@ -72,6 +72,9 @@ class DeviceStatus:
     airflow: Airflow
     plasmawave: Plasmawave
     filter_hours: int
+    # A05, the overall level the purifier's light shows.
+    aqi: AirQuality | None = None
+    # S07, the gas sensor's level.
     air_quality: AirQuality | None = None
     air_qvalue: int | None = None
     # Model-dependent fields
@@ -100,6 +103,7 @@ class WinixDevice:
     mac: str
     device_alias: str
     model_name: str
+    model_id: str = ""
     product_group: str = ""
     mcu_ver: str = ""
     wifi_ver: str = ""
@@ -109,6 +113,15 @@ class WinixDevice:
     # Months
     model_filter_max_period: str | None = None
     user_filter_max_period: str | None = None
+
+
+@dataclass
+class WinixModel:
+    """A model from Winix's catalog (getAllModelGroupInfoList)."""
+
+    model_id: str
+    # Value labels per attribute code, as "value:label/value:label".
+    labels: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

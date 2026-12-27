@@ -118,7 +118,7 @@ async def test_a_sensor_only_message_updates_sensors_and_leaves_the_rest(
     gas_sensor = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_gas_sensor")
     ambient_light = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_ambient_light")
 
-    live.sensors(OFFICE, {"S07": "02", "S08": "250", "S14": "26"})
+    live.sensors(OFFICE, {"A05": "02", "S08": "250", "S14": "26"})
     await settle()
 
     assert hass.states.get(air_quality).state == "fair"

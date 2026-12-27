@@ -76,9 +76,9 @@
         "name": "Calidad del aire",
         "state": {
           "good": "Buena",
+          "average": "Media",
           "fair": "Regular",
-          "poor": "Mala",
-          "very_poor": "Muy mala"
+          "poor": "Mala"
         }
       },
       "gas_sensor": {

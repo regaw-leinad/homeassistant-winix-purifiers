@@ -24,7 +24,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util.percentage import ordered_list_item_to_percentage
 
-from .api import Airflow, AirQuality, Attribute, DeviceStatus, Mode, Power
+from .air_quality import LEVELS, air_quality_level
+from .api import Airflow, Attribute, DeviceStatus, Mode, Power
 from .const import DOMAIN, ORDERED_AIRFLOW_SPEEDS
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
@@ -151,7 +152,7 @@ async def async_setup_entry(
 class WinixAirQualitySensor(WinixEntity, SensorEntity):
     _attr_translation_key = "air_quality"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = [level.name.lower() for level in AirQuality]
+    _attr_options = LEVELS
 
     def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
         super().__init__(coordinator)
@@ -160,8 +161,9 @@ class WinixAirQualitySensor(WinixEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
-        level = self.device_data.status.air_quality
-        return level.name.lower() if level else None
+        data = self.device_data
+        aqi_values = data.catalog.values(data.info.model_id, Attribute.AQI)
+        return air_quality_level(data.status, aqi_values)
 
 
 class WinixPM25Sensor(WinixEntity, SensorEntity):
