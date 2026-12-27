@@ -15,7 +15,6 @@
 <p align="center">
   <a href="https://github.com/regaw-leinad/homeassistant-winix-purifiers/releases"><img src="https://img.shields.io/github/v/release/regaw-leinad/homeassistant-winix-purifiers?style=for-the-badge" alt="Release"></a>
   <a href="https://github.com/regaw-leinad/homeassistant-winix-purifiers/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/regaw-leinad/homeassistant-winix-purifiers/validate.yml?branch=main&style=for-the-badge&label=validate" alt="Validate"></a>
-  <a href="https://github.com/regaw-leinad/homeassistant-winix-purifiers"><img src="https://img.shields.io/github/stars/regaw-leinad/homeassistant-winix-purifiers?style=for-the-badge&logo=github" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/regaw-leinad/homeassistant-winix-purifiers?style=for-the-badge" alt="License"></a>
 </p>
 
