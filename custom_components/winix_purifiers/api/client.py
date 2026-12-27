@@ -29,6 +29,7 @@ from .device import (
 )
 from .exceptions import (
     DeviceNotConnectedError,
+    DeviceNotRegisteredError,
     NoDataError,
     RateLimitError,
     UpstreamUnavailableError,
@@ -102,6 +103,8 @@ class WinixDeviceClient:
         result_message = data["headers"]["resultMessage"]
         if "not connected" in result_message.lower():
             raise DeviceNotConnectedError(result_message, result_message=result_message)
+        if "not registered" in result_message.lower():
+            raise DeviceNotRegisteredError(result_message, result_message=result_message)
         if _is_error(result_message):
             raise WinixApiError(
                 f"Status request error: {result_message}",

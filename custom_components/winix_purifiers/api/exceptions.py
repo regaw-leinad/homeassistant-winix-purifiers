@@ -51,5 +51,9 @@ class DeviceNotConnectedError(WinixApiError):
     """Winix answered "device not connected"."""
 
 
+class DeviceNotRegisteredError(WinixApiError):
+    """Winix answered "device not registered"."""
+
+
 class MobileSessionInvalidError(WinixApiError):
     """Winix dropped the mobile session, e.g. the account logged in elsewhere."""

@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 
 from ..api import (
     DeviceNotConnectedError,
+    DeviceNotRegisteredError,
     RateLimitError,
     WinixApiError,
     WinixEvent,
@@ -147,7 +148,7 @@ class LiveDevice:
 
     def _on_request_error(self, err: WinixApiError) -> None:
         name = self._device.name
-        if isinstance(err, DeviceNotConnectedError):
+        if isinstance(err, DeviceNotConnectedError | DeviceNotRegisteredError):
             self._went_offline()
             return
         if not isinstance(err, RateLimitError):
