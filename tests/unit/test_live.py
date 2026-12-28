@@ -114,13 +114,15 @@ async def test_a_sensor_only_message_updates_sensors_and_leaves_the_rest(
     hass: HomeAssistant, live_entry: MockConfigEntry, live: FakeLive
 ) -> None:
     await setup_integration(hass, live_entry)
-    air_quality = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_air_quality")
+    air_quality = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_air_quality_level")
+    gas_sensor = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_gas_sensor")
     ambient_light = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_ambient_light")
 
-    live.sensors(OFFICE, {"S07": "2.0", "S08": "250", "S14": "26"})
+    live.sensors(OFFICE, {"A05": "02", "S08": "250", "S14": "26"})
     await settle()
 
-    assert hass.states.get(air_quality).state == "250"
+    assert hass.states.get(air_quality).state == "fair"
+    assert hass.states.get(gas_sensor).state == "250"
     assert hass.states.get(ambient_light).state == "26"
     fan = hass.states.get(office_fan(hass))
     assert fan.state == STATE_ON
@@ -139,8 +141,8 @@ async def test_purifiers_are_asked_to_report_on_an_interval_without_polling(
     for _ in range(3):
         await advance(hass, freezer, LIVE.report_interval)
 
-    air_quality = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_air_quality")
-    assert hass.states.get(air_quality).state == "300"
+    gas_sensor = entity_id(hass, "sensor", "winix_purifiers_f6e5d4c3b2a1_gas_sensor")
+    assert hass.states.get(gas_sensor).state == "300"
     assert fake_winix.count(OFFICE, "request") == 4
     assert polls(fake_winix) == 0
 

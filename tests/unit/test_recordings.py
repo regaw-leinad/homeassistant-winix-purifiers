@@ -121,3 +121,26 @@ async def test_a_purifier_paired_again_stays_unavailable_under_its_old_id(
 
     assert fan(hass).state == STATE_UNAVAILABLE
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+def sensor(hass: HomeAssistant, key: str) -> str:
+    return hass.states.get(entity_id(hass, "sensor", f"{UNIQUE_ID}_{key}")).state
+
+
+# Bad air held by the sensor, then left to clear. The light went blue, yellow, red, yellow, blue.
+async def test_air_quality_follows_the_purifiers_light(
+    hass: HomeAssistant, live: FakeLive, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    levels, gas_readings, speeds = [], [], []
+    at = 0
+
+    for message in recording("c545-air-quality-cycle"):
+        fake_winix.devices[DEVICE].attributes.update(message["payload"]["values"]["attributes"])
+        at = await replay(hass, freezer, live, [message], at)
+        levels.append(sensor(hass, "air_quality_level"))
+        gas_readings.append(sensor(hass, "gas_sensor"))
+        speeds.append(fan(hass).attributes["percentage"])
+
+    assert levels == ["good", "fair", "poor", "poor", "fair", "fair", "fair", "good"]
+    assert gas_readings == ["101", "109", "116", "103", "103", "103", "102", "102"]
+    assert speeds == [25, 50, 75, 75, 75, 50, 50, 25]

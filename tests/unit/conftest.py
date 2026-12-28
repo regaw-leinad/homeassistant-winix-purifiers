@@ -15,7 +15,12 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.winix_purifiers.api import AwsCredentials, WinixAuthResponse, WinixDevice
+from custom_components.winix_purifiers.api import (
+    AwsCredentials,
+    WinixAuthResponse,
+    WinixDevice,
+    WinixModel,
+)
 from custom_components.winix_purifiers.config_flow import CONF_REFRESH_TOKEN, CONF_USER_ID
 from custom_components.winix_purifiers.const import CONF_LIVE_UPDATES, DOMAIN
 from custom_components.winix_purifiers.control_loop import ControlSettings
@@ -40,7 +45,9 @@ C545_ATTRIBUTES = {
 
 
 def winix_device(device_id: str, alias: str, mac: str) -> WinixDevice:
-    return WinixDevice(device_id=device_id, mac=mac, device_alias=alias, model_name="C545")
+    return WinixDevice(
+        device_id=device_id, mac=mac, device_alias=alias, model_name="C545", model_id="C545"
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -66,12 +73,21 @@ def account_devices() -> list[WinixDevice]:
 
 
 @pytest.fixture
-def mock_account(account_devices: list[WinixDevice]) -> Generator[MagicMock]:
+def catalog_models() -> list[WinixModel]:
+    """Models getAllModelGroupInfoList returns."""
+    return []
+
+
+@pytest.fixture
+def mock_account(
+    account_devices: list[WinixDevice], catalog_models: list[WinixModel]
+) -> Generator[MagicMock]:
     """Stand in for the Cognito login and mobile handshake, which run before any device call."""
     account = MagicMock()
     account.identity_id = IDENTITY_ID
     account.auth = auth_response()
     account.get_devices = AsyncMock(side_effect=lambda: list(account_devices))
+    account.get_model_catalog = AsyncMock(side_effect=lambda: list(catalog_models))
     account.get_aws_credentials = AsyncMock(side_effect=aws_credentials)
     with patch(
         "custom_components.winix_purifiers.WinixAccount.from_existing_auth",

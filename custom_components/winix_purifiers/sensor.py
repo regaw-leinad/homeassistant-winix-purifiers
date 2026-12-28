@@ -24,21 +24,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util.percentage import ordered_list_item_to_percentage
 
-from .api import Airflow, AirQuality, Attribute, DeviceStatus, Mode, Power
+from .air_quality import LEVELS, air_quality_level
+from .api import Airflow, Attribute, DeviceStatus, Mode, Power
 from .const import DOMAIN, ORDERED_AIRFLOW_SPEEDS
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
 from .filter_life import filter_life_percent
 from .update_mode import LIVE, POLLING
-
-# Fallback AQI values when the device doesn't report a raw qvalue (S08).
-# Maps the discrete A05/S07 level to an approximate EPA AQI value.
-_AQI_FALLBACK = {
-    AirQuality.GOOD: 25,
-    AirQuality.FAIR: 75,
-    AirQuality.POOR: 150,
-    AirQuality.VERY_POOR: 200,
-}
 
 
 def _pm10(status: DeviceStatus) -> int | None:
@@ -62,7 +54,7 @@ def _measurement(
     key: str,
     attribute: Attribute,
     value: Callable[[DeviceStatus], int | None],
-    unit: str,
+    unit: str | None,
     device_class: SensorDeviceClass | None = None,
     entity_category: EntityCategory | None = None,
 ) -> Measurement:
@@ -104,6 +96,13 @@ MEASUREMENTS = (
         Attribute.PURIFICATION_INDEX,
         lambda status: status.purification_index,
         PERCENTAGE,
+    ),
+    _measurement(
+        "gas_sensor",
+        Attribute.AIR_QVALUE,
+        lambda status: status.air_qvalue,
+        None,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     _measurement(
         "fan_rpm",
@@ -151,31 +150,20 @@ async def async_setup_entry(
 
 
 class WinixAirQualitySensor(WinixEntity, SensorEntity):
-    """Air quality index sensor.
-
-    Uses the raw qvalue (S08) when available since it provides a real
-    numeric reading. Falls back to a mapped value from the discrete
-    AQI level (A05/S07) for devices that don't report S08.
-    """
-
     _attr_translation_key = "air_quality"
-    _attr_device_class = SensorDeviceClass.AQI
-    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = LEVELS
 
     def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
         super().__init__(coordinator)
         mac = self.device_data.info.mac.lower()
-        self._attr_unique_id = f"{DOMAIN}_{mac}_air_quality"
+        self._attr_unique_id = f"{DOMAIN}_{mac}_air_quality_level"
 
     @property
-    def native_value(self) -> int | None:
-        status = self.device_data.status
-        # Prefer the raw qvalue when available
-        if status.air_qvalue is not None:
-            return status.air_qvalue
-        if status.air_quality is None:
-            return None
-        return _AQI_FALLBACK[status.air_quality]
+    def native_value(self) -> str | None:
+        data = self.device_data
+        aqi_values = data.catalog.values(data.info.model_id, Attribute.AQI)
+        return air_quality_level(data.status, aqi_values)
 
 
 class WinixPM25Sensor(WinixEntity, SensorEntity):

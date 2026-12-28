@@ -73,7 +73,16 @@
     },
     "sensor": {
       "air_quality": {
-        "name": "Calidad del aire"
+        "name": "Calidad del aire",
+        "state": {
+          "good": "Buena",
+          "average": "Media",
+          "fair": "Regular",
+          "poor": "Mala"
+        }
+      },
+      "gas_sensor": {
+        "name": "Sensor de gas"
       },
       "pm25": {
         "name": "PM2.5"

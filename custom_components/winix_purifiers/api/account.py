@@ -26,13 +26,14 @@ from .const import (
     TOKEN_EXPIRY_BUFFER_SECONDS,
     URL_CHECK_ACCESS_TOKEN,
     URL_GET_DEVICE_INFO_LIST,
+    URL_GET_MODELS,
     URL_INIT,
     URL_REGISTER_USER,
     UUID_PREFIX,
     UUID_SUFFIX,
 )
 from .crypto import decrypt, encrypt
-from .device import WinixDevice
+from .device import WinixDevice, WinixModel
 from .exceptions import MobileSessionInvalidError, UpstreamUnavailableError, WinixApiError
 from .http import post_binary
 from .iot_url import AwsCredentials
@@ -159,6 +160,8 @@ class WinixAccount:
                     mac=raw.get("mac", ""),
                     device_alias=raw.get("deviceAlias", ""),
                     model_name=raw.get("modelName", ""),
+                    model_id=raw.get("modelId", ""),
+                    product_group=raw.get("productGroup", ""),
                     mcu_ver=raw.get("mcuVer", ""),
                     wifi_ver=raw.get("wifiVer", ""),
                     device_loc_code=raw.get("deviceLocCode", ""),
@@ -170,6 +173,32 @@ class WinixAccount:
             )
 
         return devices
+
+    async def get_model_catalog(self) -> list[WinixModel]:
+        """Fetch every model Winix sells, with the values each attribute can take."""
+        response = await self._mobile_post(
+            URL_GET_MODELS,
+            {
+                "accessToken": await self._get_access_token(),
+                "uuid": self._uuid,
+                "osType": MOBILE_OS_TYPE,
+                "osVersion": MOBILE_OS_VERSION,
+                "mobileLang": MOBILE_LANG,
+                "appVersion": MOBILE_APP_VERSION,
+                "mobileModel": MOBILE_MODEL,
+            },
+        )
+
+        models: list[WinixModel] = []
+        for group in response.get("modelGroupInfoList", []):
+            for raw in group.get("modelInfoList") or []:
+                attributes = (raw.get("controlInfoList") or []) + (raw.get("sensorInfoList") or [])
+                labels = {
+                    attribute["attrId"]: attribute.get("attrEval") or attribute.get("attrVal") or ""
+                    for attribute in attributes
+                }
+                models.append(WinixModel(model_id=raw.get("modelId", ""), labels=labels))
+        return models
 
     async def get_aws_credentials(self) -> AwsCredentials:
         """Short-lived AWS credentials for the live connection."""

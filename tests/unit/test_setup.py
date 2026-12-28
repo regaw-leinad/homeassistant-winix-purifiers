@@ -44,6 +44,62 @@ def device(fake_winix: FakeWinix, mobile_api: FakeMobileApi) -> None:
     ]
 
 
+async def test_the_models_levels_come_from_winixs_catalog(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    cognito: MagicMock,
+    mobile_api: FakeMobileApi,
+    fake_winix: FakeWinix,
+) -> None:
+    mobile_api.device_list[0]["modelId"] = "C610"
+    mobile_api.model_groups = [
+        {
+            "modelInfoList": [
+                {
+                    "modelId": "C610",
+                    "controlInfoList": [
+                        {
+                            "attrId": "A05",
+                            "attrVal": "01:좋음/02:보통/03:나쁨/04:매우나쁨",
+                            "attrEval": "01:Good/02:Fair/03:Poor/04:Very Poor",
+                        }
+                    ],
+                    "sensorInfoList": None,
+                }
+            ]
+        }
+    ]
+    fake_winix.devices[DEVICE].attributes["A05"] = "02"
+
+    await setup_integration(hass, config_entry)
+
+    air_quality = entity_id(hass, "sensor", f"winix_purifiers_{MAC.lower()}_air_quality_level")
+    assert hass.states.get(air_quality).state == "average"
+
+
+async def test_a_dehumidifier_winix_lists_is_not_set_up(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    cognito: MagicMock,
+    mobile_api: FakeMobileApi,
+) -> None:
+    mobile_api.device_list.append(
+        {
+            "deviceId": "0A0B0C0D0E0F_basement",
+            "mac": "0A0B0C0D0E0F",
+            "deviceAlias": "Basement",
+            "modelName": "DXTU160",
+            "productGroup": "Deh01",
+        }
+    )
+
+    await setup_integration(hass, config_entry)
+
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id("fan", DOMAIN, "winix_purifiers_0a0b0c0d0e0f") is None
+    assert registry.async_get_entity_id("fan", DOMAIN, f"winix_purifiers_{MAC.lower()}")
+
+
 def reauth_flows(hass: HomeAssistant) -> list:
     return [
         flow
@@ -61,7 +117,13 @@ async def test_setup_logs_in_and_lists_devices(
     await setup_integration(hass, config_entry)
 
     assert config_entry.state is ConfigEntryState.LOADED
-    assert mobile_api.calls == ["registerUser", "init", "checkAccessToken", "getDeviceInfoList"]
+    assert mobile_api.calls == [
+        "registerUser",
+        "init",
+        "checkAccessToken",
+        "getDeviceInfoList",
+        "getAllModelGroupInfoList",
+    ]
     assert (
         hass.states.get(entity_id(hass, "fan", f"winix_purifiers_{MAC.lower()}")).state == STATE_ON
     )

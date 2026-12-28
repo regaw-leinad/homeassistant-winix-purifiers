@@ -32,6 +32,7 @@ URL_REGISTER_USER = "https://us.mobile.winix-iot.com/registerUser"
 URL_INIT = "https://us.mobile.winix-iot.com/init"
 URL_CHECK_ACCESS_TOKEN = "https://us.mobile.winix-iot.com/checkAccessToken"
 URL_GET_DEVICE_INFO_LIST = "https://us.mobile.winix-iot.com/getDeviceInfoList"
+URL_GET_MODELS = "https://us.mobile.winix-iot.com/getAllModelGroupInfoList"
 
 # Device IoT API endpoints (unencrypted, unauthenticated).
 # Control URL requires the user's Cognito identityId as of v1.5.7 (replaces hardcoded A211 segment).

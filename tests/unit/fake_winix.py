@@ -195,6 +195,7 @@ class FakeMobileApi:
 
     def __init__(self, aioclient_mock: AiohttpClientMocker) -> None:
         self.device_list: list[dict[str, str]] = []
+        self.model_groups: list[dict[str, Any]] = []
         self.calls: list[str] = []
         self._failures: dict[str, list[tuple[int, Any]]] = {}
         aioclient_mock.post(_MOBILE, side_effect=self._handle)
@@ -220,4 +221,6 @@ class FakeMobileApi:
         body: dict[str, Any] = {"resultCode": "200", "resultMessage": "success"}
         if endpoint == "getDeviceInfoList":
             body["deviceInfoList"] = self.device_list
+        if endpoint == "getAllModelGroupInfoList":
+            body["modelGroupInfoList"] = self.model_groups
         return AiohttpClientMockResponse(method=method, url=url, response=encrypt(body))

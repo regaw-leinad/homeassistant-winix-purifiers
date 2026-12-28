@@ -85,14 +85,11 @@ class WinixDeviceClient:
     @classmethod
     def parse_status_fields(cls, attrs: Mapping[str, str]) -> dict[str, Any]:
         """The DeviceStatus fields these attributes carry, for reports that hold only a few."""
-        fields = {
+        return {
             name: parse(attrs[attribute])
             for name, (attribute, parse) in _FIELD_PARSERS.items()
             if attribute in attrs
         }
-        if Attribute.AIR_QUALITY in attrs or Attribute.AQI in attrs:
-            fields["air_quality"] = cls._parse_air_quality(attrs)
-        return fields
 
     async def request_status(self) -> None:
         """Ask the purifier to send its status over the live connection.
@@ -224,28 +221,24 @@ class WinixDeviceClient:
         result: dict[str, Any] = data
         return result
 
-    @staticmethod
-    def _parse_air_quality(attrs: Mapping[str, str]) -> AirQuality | None:
-        """Parse air quality from raw attribute, handling both enum and float values."""
-        raw = attrs.get(Attribute.AIR_QUALITY) or attrs.get(Attribute.AQI) or ""
 
-        # Direct enum match
-        if raw in _AIR_QUALITY_VALUES:
-            return AirQuality(raw)
+def _level(raw: str) -> AirQuality | None:
+    if raw in _AIR_QUALITY_VALUES:
+        return AirQuality(raw)
 
-        # Float-based mapping (some devices report a decimal value)
-        try:
-            quality = float(raw)
-        except (ValueError, TypeError):
-            return None
+    # Some devices report a decimal value.
+    try:
+        quality = float(raw)
+    except (ValueError, TypeError):
+        return None
 
-        if quality >= 3.1:
-            return AirQuality.VERY_POOR
-        if quality >= 2.1:
-            return AirQuality.POOR
-        if quality >= 1.1:
-            return AirQuality.FAIR
-        return AirQuality.GOOD
+    if quality >= 3.1:
+        return AirQuality.VERY_POOR
+    if quality >= 2.1:
+        return AirQuality.POOR
+    if quality >= 1.1:
+        return AirQuality.FAIR
+    return AirQuality.GOOD
 
 
 def _int_or_none(value: str | None) -> int | None:
@@ -282,6 +275,8 @@ _FIELD_PARSERS: dict[str, tuple[Attribute, Callable[[str], Any]]] = {
     "airflow": (Attribute.AIRFLOW, lambda raw: _enum(Airflow, raw, Airflow.LOW)),
     "plasmawave": (Attribute.PLASMAWAVE, lambda raw: _enum(Plasmawave, raw, Plasmawave.OFF)),
     "filter_hours": (Attribute.FILTER_HOURS, lambda raw: _int_or_none(raw) or 0),
+    "aqi": (Attribute.AQI, _level),
+    "air_quality": (Attribute.AIR_QUALITY, _level),
     "air_qvalue": (Attribute.AIR_QVALUE, _int_or_none),
     "ambient_light": (Attribute.AMBIENT_LIGHT, _int_or_none),
     "pm1": (Attribute.PM1, _int_or_none),

@@ -7,7 +7,13 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
-from .api import AwsCredentials, MobileSessionInvalidError, RefreshTokenExpiredError, WinixDevice
+from .api import (
+    AwsCredentials,
+    MobileSessionInvalidError,
+    RefreshTokenExpiredError,
+    WinixDevice,
+    WinixModel,
+)
 
 MIN_TAKEOVER_LOGIN_INTERVAL_SECONDS = 300
 
@@ -17,6 +23,8 @@ class Account(Protocol):
     def identity_id(self) -> str: ...
 
     async def get_devices(self) -> list[WinixDevice]: ...
+
+    async def get_model_catalog(self) -> list[WinixModel]: ...
 
     async def get_aws_credentials(self) -> AwsCredentials: ...
 
@@ -63,6 +71,10 @@ class WinixSession:
 
             self._account = await self._login()
             return await self._account.get_devices()
+
+    async def get_model_catalog(self) -> list[WinixModel]:
+        """No log-in on failure: labels are not worth taking the session back for."""
+        return await self._account.get_model_catalog()
 
     def _may_take_session_back(self) -> bool:
         if self._last_takeover_login is None:
