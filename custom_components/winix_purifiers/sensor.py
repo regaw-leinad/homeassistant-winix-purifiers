@@ -22,13 +22,13 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util.percentage import ordered_list_item_to_percentage
 
 from .air_quality import LEVELS, air_quality_level
 from .api import Airflow, Attribute, DeviceStatus, Mode, Power
-from .const import DOMAIN, ORDERED_AIRFLOW_SPEEDS
+from .const import DOMAIN
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
+from .fan_speeds import fan_speeds
 from .filter_life import filter_life_percent
 from .update_mode import LIVE, POLLING
 
@@ -252,10 +252,12 @@ class WinixFanSpeedSensor(WinixEntity, SensorEntity):
         status = self.device_data.status
         if status.power != Power.ON:
             return None
+        data = self.device_data
+        speeds = fan_speeds(data.catalog.values(data.info.model_id, Attribute.AIRFLOW))
         if status.airflow == Airflow.SLEEP:
-            # Sleep runs below Low, so show it at half of Low.
-            return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, Airflow.LOW) // 2
-        return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, status.airflow)
+            # Sleep runs below the lowest speed, so show it at half of that.
+            return speeds.percentage(speeds.speeds[0]) // 2
+        return speeds.percentage(status.airflow)
 
 
 class WinixModeSensor(WinixEntity, SensorEntity):

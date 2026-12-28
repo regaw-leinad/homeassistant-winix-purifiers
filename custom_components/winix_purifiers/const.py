@@ -5,8 +5,6 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from .api import Airflow
-
 DOMAIN = "winix_purifiers"
 LOGGER = logging.getLogger(__package__)
 
@@ -28,13 +26,9 @@ SEPARATE_ACCOUNT_GUIDE_URL = (
     "/blob/main/docs/separate-winix-account.md"
 )
 
-# Fan speed mapping (4 manual speeds, Sleep is a preset)
-ORDERED_AIRFLOW_SPEEDS = [Airflow.LOW, Airflow.MEDIUM, Airflow.HIGH, Airflow.TURBO]
-
 # Fan preset modes
 PRESET_AUTO = "Auto"
 PRESET_SLEEP = "Sleep"
-PRESET_MODES = [PRESET_AUTO, PRESET_SLEEP]
 
 # Reachability
 UNREACHABLE_THRESHOLD = 3

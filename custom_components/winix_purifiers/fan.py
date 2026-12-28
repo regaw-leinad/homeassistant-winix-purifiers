@@ -6,22 +6,12 @@ from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util.percentage import (
-    ordered_list_item_to_percentage,
-    percentage_to_ordered_list_item,
-)
 
-from .api import Airflow, Mode, Power
-from .const import (
-    DOMAIN,
-    LOGGER,
-    ORDERED_AIRFLOW_SPEEDS,
-    PRESET_AUTO,
-    PRESET_MODES,
-    PRESET_SLEEP,
-)
+from .api import Airflow, Attribute, Mode, Power
+from .const import DOMAIN, LOGGER, PRESET_AUTO, PRESET_SLEEP
 from .coordinator import WinixDeviceCoordinator
 from .entity import WinixEntity
+from .fan_speeds import FanSpeeds, fan_speeds
 
 
 async def async_setup_entry(
@@ -43,8 +33,6 @@ class WinixFan(WinixEntity, FanEntity):
         | FanEntityFeature.TURN_ON
         | FanEntityFeature.TURN_OFF
     )
-    _attr_speed_count = len(ORDERED_AIRFLOW_SPEEDS)
-    _attr_preset_modes = PRESET_MODES
 
     def __init__(
         self,
@@ -57,6 +45,19 @@ class WinixFan(WinixEntity, FanEntity):
     def name(self) -> str | None:
         # Primary entity uses the device name
         return None
+
+    @property
+    def _speeds(self) -> FanSpeeds:
+        data = self.device_data
+        return fan_speeds(data.catalog.values(data.info.model_id, Attribute.AIRFLOW))
+
+    @property
+    def speed_count(self) -> int:
+        return len(self._speeds.speeds)
+
+    @property
+    def preset_modes(self) -> list[str]:
+        return [PRESET_AUTO, PRESET_SLEEP] if self._speeds.has_sleep else [PRESET_AUTO]
 
     @property
     def is_on(self) -> bool:
@@ -75,10 +76,7 @@ class WinixFan(WinixEntity, FanEntity):
 
         # In Auto mode, the device may pick sleep-level airflow when
         # air quality is good - show it as the lowest visible speed
-        if status.airflow == Airflow.SLEEP:
-            return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, Airflow.LOW)
-
-        return ordered_list_item_to_percentage(ORDERED_AIRFLOW_SPEEDS, status.airflow)
+        return self._speeds.percentage(status.airflow)
 
     @property
     def preset_mode(self) -> str | None:
@@ -127,8 +125,7 @@ class WinixFan(WinixEntity, FanEntity):
             await self.async_turn_off()
             return
 
-        airflow = percentage_to_ordered_list_item(ORDERED_AIRFLOW_SPEEDS, percentage)
-        await self._set_airflow(airflow)
+        await self._set_airflow(self._speeds.airflow(percentage))
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set a preset mode (Auto or Sleep)."""
