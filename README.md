@@ -33,25 +33,17 @@ Working well for you? [A star on GitHub](https://github.com/regaw-leinad/homeass
 > [!IMPORTANT]
 > **Use a separate Winix account for Home Assistant.** Winix allows one active session per account, so sharing one with the Winix app keeps logging you out. [Here's how to set one up.](https://github.com/regaw-leinad/homeassistant-winix-purifiers/blob/main/docs/separate-winix-account.md)
 
-### Install
+1. **Install.** In Home Assistant, open **Settings > Marketplace**, search for **Winix Air Purifiers** and select **Install**.
 
-[![Open this repository in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=regaw-leinad&repository=homeassistant-winix-purifiers&category=integration)
+   [![Open this repository in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=regaw-leinad&repository=homeassistant-winix-purifiers&category=integration)
 
-Use the button above, or add it by hand:
+2. **Restart** Home Assistant when it asks.
 
-1. In Home Assistant, open **Settings > Marketplace** and select **Add from link**.
-2. Paste `https://github.com/regaw-leinad/homeassistant-winix-purifiers` as the GitHub link and choose **Integration** as the type. Home Assistant asks you to connect GitHub first if you haven't.
-3. Select **Install**, then restart Home Assistant.
+3. **Sign in.** Go to **Settings > Devices & services > Add integration**, search for **Winix Air Purifiers** and sign in with your Winix account email and password.
 
-On Home Assistant versions before 2026.11, add the same link as a custom repository in HACS. To install without either, copy the `custom_components/winix_purifiers` folder into your `config/custom_components/` folder and restart.
+   [![Add the integration to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=winix_purifiers)
 
-### Sign in
-
-[![Add the integration to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=winix_purifiers)
-
-1. Go to **Settings > Devices & Services > Add Integration**, or use the button above.
-2. Search for **Winix Air Purifiers**.
-3. Sign in with your Winix account email and password.
+On Home Assistant before 2026.11, search for it in HACS instead.
 
 ## What you get
 
@@ -72,7 +64,7 @@ The rest appear only on purifiers that have the feature.
 | Connection | Diagnostic. Connected, Wi-Fi turned off, or connection lost |
 | Status updates | Diagnostic. Live or polling |
 
-The filter replacement alert turns on at 10% by default. Change it under **Settings > Devices & Services > Winix Air Purifiers > Configure**.
+The filter replacement alert turns on at 10% by default. Change it under **Settings > Devices & services > Winix Air Purifiers > Configure**.
 
 <details>
 <summary><b>How the virtual child lock works</b></summary>
