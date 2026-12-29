@@ -13,6 +13,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import InvalidCredentialsError, WinixAuth, WinixAuthError
 from .const import (
@@ -31,16 +32,18 @@ from .const import (
 CONF_USER_ID = "user_id"
 CONF_REFRESH_TOKEN = "refresh_token"
 
+PASSWORD_FIELD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
 AUTH_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_USERNAME): str,
-        probatio.Required(CONF_PASSWORD): str,
+        probatio.Required(CONF_PASSWORD): PASSWORD_FIELD,
     }
 )
 
 REAUTH_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_PASSWORD): str,
+        probatio.Required(CONF_PASSWORD): PASSWORD_FIELD,
     }
 )
 

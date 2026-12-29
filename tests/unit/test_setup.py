@@ -12,6 +12,7 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, STATE_ON, STATE_UN
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.selector import TextSelectorType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.winix_purifiers.api import RefreshTokenExpiredError
@@ -286,3 +287,39 @@ async def test_config_flow_tells_a_wrong_password_from_an_outage(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": expected}
+
+
+def password_field_type(result: dict) -> str:
+    fields = {str(key): field for key, field in result["data_schema"].schema.items()}
+    return fields[CONF_PASSWORD].config["type"]
+
+
+async def test_the_password_is_masked_when_signing_in(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+    assert password_field_type(result) == TextSelectorType.PASSWORD
+
+
+async def test_the_password_is_masked_when_signing_in_again(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+
+    result = await config_entry.start_reauth_flow(hass)
+
+    assert password_field_type(result) == TextSelectorType.PASSWORD
+
+
+async def test_an_account_with_no_purifiers_is_logged_without_its_email(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    cognito: MagicMock,
+    mobile_api: FakeMobileApi,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mobile_api.device_list = []
+
+    await setup_integration(hass, config_entry)
+
+    assert "no devices found" in caplog.text
+    assert config_entry.data[CONF_USERNAME] not in caplog.text

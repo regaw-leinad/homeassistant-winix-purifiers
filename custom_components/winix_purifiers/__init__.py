@@ -107,7 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     devices = only_purifiers(devices)
 
     if not devices:
-        LOGGER.warning("init:async_setup_entry() no devices found for %s", username)
+        LOGGER.warning("init:async_setup_entry() no devices found on the Winix account")
 
     # Persist updated tokens
     new_auth = account.auth
