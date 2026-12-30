@@ -1,4 +1,4 @@
-"""Where each purifier's virtual child lock is remembered across restarts."""
+"""Where each purifier's virtual or persistent child lock is remembered across restarts."""
 
 from __future__ import annotations
 
@@ -18,9 +18,9 @@ _SAVE_DELAY_SECONDS = 1
 class HoldStorage:
     """One file per config entry, keyed by purifier."""
 
-    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+    def __init__(self, hass: HomeAssistant, entry_id: str, name: str = "holds") -> None:
         self._store: Store[dict[str, dict[str, Any]]] = Store(
-            hass, _VERSION, f"{DOMAIN}.{entry_id}.holds"
+            hass, _VERSION, f"{DOMAIN}.{entry_id}.{name}"
         )
         self._holds: dict[str, dict[str, Any]] = {}
 

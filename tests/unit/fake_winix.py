@@ -45,6 +45,8 @@ class FakeDevice:
     connected: bool = True
     # False for a purifier that Winix accepts live requests for but that never replies.
     answers_live: bool = True
+    # A C710 reports its child lock off with the power, and takes it again while off.
+    clears_child_lock_when_off: bool = False
     # How many more commands per attribute Winix accepts but the purifier does not apply.
     drops: dict[str, int] = field(default_factory=dict)
     failures: dict[str, list[Failure]] = field(default_factory=dict)
@@ -116,6 +118,12 @@ class FakeWinix:
             # Real devices drop out of Auto when airflow is written directly.
             if match["attr"] == "A04" and device.attributes.get("A03") == "01":
                 device.attributes["A03"] = "02"
+            if (
+                match["attr"] == "A02"
+                and match["value"] == "0"
+                and device.clears_child_lock_when_off
+            ):
+                device.attributes["A08"] = "0"
             self.publish_status(device)
         return _json(method, url, _envelope("S100", ""))
 

@@ -47,10 +47,16 @@ from .const import (
     LOGGER,
     MIN_SCAN_INTERVAL,
 )
-from .coordinator import HoldFactory, WinixDeviceCoordinator, WinixDeviceData
+from .coordinator import (
+    HoldFactory,
+    PersistentLockFactory,
+    WinixDeviceCoordinator,
+    WinixDeviceData,
+)
 from .device_list import DeviceListRefresher, is_purifier, only_purifiers
 from .gas_sensor_migration import migrate_gas_sensor
 from .hold_storage import HoldStorage
+from .persistent_child_lock import PersistentChildLock
 from .session import WinixSession
 from .settings_hold import HoldSettings, SettingsHold
 from .status import (
@@ -67,6 +73,7 @@ from .status.timer import Timer
 from .update_mode import POLLING, UpdateMode
 
 HOLD_SETTINGS = HoldSettings()
+PERSISTENT_LOCKS = "persistent_locks"
 
 PLATFORMS = [
     Platform.FAN,
@@ -127,6 +134,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     holds = HoldStorage(hass, entry.entry_id)
     await holds.async_load()
     entry.async_on_unload(holds.async_save)
+    persistent_locks = HoldStorage(hass, entry.entry_id, PERSISTENT_LOCKS)
+    await persistent_locks.async_load()
+    entry.async_on_unload(persistent_locks.async_save)
     catalog = ModelCatalog(_catalog_store(hass, entry.entry_id), winix.get_model_catalog)
     await catalog.load()
     await catalog.refresh_if_stale()
@@ -151,7 +161,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
         coordinators[device.device_id] = WinixDeviceCoordinator(
-            hass, entry, device_data, source, updates, _hold_factory(hass, holds, device)
+            hass,
+            entry,
+            device_data,
+            source,
+            updates,
+            _hold_factory(hass, holds, device),
+            _persistent_lock_factory(persistent_locks, device),
         )
 
     entry.async_on_unload(source.stop)
@@ -210,6 +226,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await HoldStorage(hass, entry.entry_id).async_remove()
+    await HoldStorage(hass, entry.entry_id, PERSISTENT_LOCKS).async_remove()
     await _catalog_store(hass, entry.entry_id).async_remove()
 
 
@@ -301,6 +318,12 @@ async def _get_devices(account: WinixAccount) -> list[WinixDevice]:
 
 def _catalog_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(hass, 1, f"{DOMAIN}.{entry_id}.model_catalog")
+
+
+def _persistent_lock_factory(locks: HoldStorage, device: WinixDevice) -> PersistentLockFactory:
+    return lambda purifier: PersistentChildLock(
+        device.device_alias, purifier, locks.for_purifier(device.mac.lower())
+    )
 
 
 def _hold_factory(hass: HomeAssistant, holds: HoldStorage, device: WinixDevice) -> HoldFactory:
