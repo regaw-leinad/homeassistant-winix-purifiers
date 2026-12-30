@@ -168,6 +168,27 @@ async def test_an_unlock_on_the_running_purifier_is_kept(
     assert state(hass, "child_lock") == STATE_OFF
 
 
+async def test_locks_again_when_the_purifier_comes_back_online_unlocked(
+    hass: HomeAssistant,
+    live_entry: MockConfigEntry,
+    live: FakeLive,
+    fake_winix: FakeWinix,
+    purifier: FakeDevice,
+) -> None:
+    await running(hass, live_entry, persistent=True)
+
+    live.presence(DEVICE, connected=False)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    purifier.attributes["A08"] = "0"
+    live.presence(DEVICE, connected=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    live.status(DEVICE, purifier.attributes)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert lock_writes(fake_winix) == ["1"]
+    assert state(hass, "child_lock") == STATE_ON
+
+
 async def test_is_still_on_after_a_restart(
     hass: HomeAssistant, live_entry: MockConfigEntry, fake_winix: FakeWinix, purifier: FakeDevice
 ) -> None:

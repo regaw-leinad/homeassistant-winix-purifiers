@@ -149,7 +149,8 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             return
         self.data.reachable = reachable
         self.data.disconnect_reason = reason
-        self.persistent_lock.reported()
+        if not reachable:
+            self.persistent_lock.reported()
         self.async_update_listeners()
 
     @callback
