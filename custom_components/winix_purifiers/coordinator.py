@@ -28,6 +28,7 @@ from .api import (
 from .catalog import ModelCatalog
 from .const import DOMAIN
 from .control_loop import ControlLoop, ControlSettings, NotAppliedError
+from .persistent_child_lock import LOCKED, LockedPurifier, PersistentLock
 from .settings_hold import HeldPurifier, Hold
 from .status import StatusReport, StatusSource
 from .update_mode import UpdateMode
@@ -66,6 +67,7 @@ class WinixDeviceData:
 
 
 HoldFactory = Callable[[HeldPurifier], Hold]
+PersistentLockFactory = Callable[[LockedPurifier], PersistentLock]
 
 
 class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
@@ -81,6 +83,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         source: StatusSource,
         updates: UpdateMode,
         create_hold: HoldFactory,
+        create_persistent_lock: PersistentLockFactory,
     ) -> None:
         super().__init__(
             hass,
@@ -100,6 +103,9 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             _HeldPurifier(self._reported_settings, self._controls.busy, self._restore)
         )
         entry.async_on_unload(self.hold.stop)
+        self.persistent_lock = create_persistent_lock(
+            _LockedPurifier(self._reported_settings, self._controls.busy, self._lock_again)
+        )
 
     @property
     def offers_virtual_child_lock(self) -> bool:
@@ -133,6 +139,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         self.changed()
         self._controls.reported(fields)
         self.hold.reported()
+        self.persistent_lock.reported()
 
     @callback
     def on_reachable(self, reachable: bool, reason: str | None = None) -> None:
@@ -142,6 +149,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             return
         self.data.reachable = reachable
         self.data.disconnect_reason = reason
+        self.persistent_lock.reported()
         self.async_update_listeners()
 
     @callback
@@ -164,6 +172,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         """
         name = self.data.info.device_alias
         self.hold.asked(changes)
+        self.persistent_lock.asked(changes)
         try:
             await self._controls.want(changes, drop)
         except WinixApiError as err:
@@ -195,8 +204,9 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
     @callback
     def settled(self, refused: Sequence[str]) -> None:
         self.hold.settled(refused)
+        self.persistent_lock.settled()
 
-    # For the hold
+    # For the hold and the persistent child lock
 
     def _reported_settings(self) -> Mapping[str, Any] | None:
         if not self.data.has_received_data or not self.data.reachable:
@@ -206,19 +216,21 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
     def _restore(self, changes: Mapping[str, Any]) -> None:
         for listener in list(self._put_back_listeners):
             listener(changes)
+        self._put_back(changes, "virtual child lock could not put settings back")
+
+    def _lock_again(self) -> None:
+        self._put_back({"child_lock": LOCKED}, "persistent child lock could not lock it again")
+
+    def _put_back(self, changes: Mapping[str, Any], failure: str) -> None:
         self.config_entry.async_create_background_task(
-            self.hass, self._send_restore(changes), f"{DOMAIN} hold restore"
+            self.hass, self._send_put_back(changes, failure), f"{DOMAIN} put back"
         )
 
-    async def _send_restore(self, changes: Mapping[str, Any]) -> None:
+    async def _send_put_back(self, changes: Mapping[str, Any], failure: str) -> None:
         try:
             await self._controls.want(changes)
         except (WinixApiError, NotAppliedError) as err:
-            _LOGGER.warning(
-                "%s: virtual child lock could not put settings back: %s",
-                self.data.info.device_alias,
-                err,
-            )
+            _LOGGER.warning("%s: %s: %s", self.data.info.device_alias, failure, err)
 
 
 @dataclass(frozen=True)
@@ -226,6 +238,13 @@ class _HeldPurifier:
     current: Callable[[], Mapping[str, Any] | None]
     busy: Callable[[], bool]
     want: Callable[[Mapping[str, Any]], None]
+
+
+@dataclass(frozen=True)
+class _LockedPurifier:
+    current: Callable[[], Mapping[str, Any] | None]
+    busy: Callable[[], bool]
+    lock: Callable[[], None]
 
 
 # What a purifier changes on its own after a command, observed from device testing.

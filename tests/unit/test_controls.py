@@ -141,17 +141,16 @@ async def test_plasmawave_turned_off_while_off_leaves_the_purifier_off(
     assert hass.states.get(entity_id(hass, "fan", UNIQUE_ID)).state == STATE_OFF
 
 
-async def test_child_lock_cannot_be_changed_while_off(
+async def test_child_lock_can_be_changed_while_off(
     hass: HomeAssistant, config_entry: MockConfigEntry, fake_winix: FakeWinix
 ) -> None:
     fake_winix.add_device(DEVICE, OFF)
     await setup_integration(hass, config_entry)
 
-    with pytest.raises(ServiceValidationError, match="Turn on Living Room"):
-        await turn(hass, switch(hass, "child_lock"), on=True)
+    await turn(hass, switch(hass, "child_lock"), on=True)
 
-    assert fake_winix.writes == []
-    assert hass.states.get(switch(hass, "child_lock")).state == STATE_OFF
+    assert fake_winix.writes == [(DEVICE, "A08", "1")]
+    assert hass.states.get(switch(hass, "child_lock")).state == STATE_ON
 
 
 async def test_display_brightness_cannot_be_changed_while_off(

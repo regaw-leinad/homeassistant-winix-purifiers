@@ -58,6 +58,7 @@ The rest appear only on purifiers that have the feature.
 | PlasmaWave | Switch |
 | Display brightness, timer | Selects |
 | Child lock, pollution lamp, UV | Switches |
+| Persistent child lock | Switch, on purifiers with a child lock. Locks the purifier again when it clears its child lock by turning off |
 | Virtual child lock | Switch, on purifiers without a child lock. Plus an event each time it puts settings back, for Activity and automations |
 | Fan speed, mode, fan RPM, gas sensor | Diagnostics, so changes show in history and graphs |
 | Filter door, filter missing | Diagnostics |
@@ -65,6 +66,18 @@ The rest appear only on purifiers that have the feature.
 | Status updates | Diagnostic. Live or polling |
 
 The filter replacement alert turns on at 10% by default. Change it under **Settings > Devices & services > Winix Air Purifiers > Configure**.
+
+<details>
+<summary><b>How the persistent child lock works</b></summary>
+
+Some purifiers clear their child lock when they are turned off, so a locked purifier that an automation or the Winix app turns off comes back unlocked. While the switch is on, the child lock is put back as soon as the purifier clears it.
+
+- It only puts back a lock that was on when the purifier turned off.
+- Unlocking still works. Turn the child lock off in Home Assistant or the Winix app, or hold the lock button on the purifier while it is running, and it stays unlocked.
+- A purifier that is off can still be turned on with its power button. It comes on locked.
+- On a purifier that keeps its child lock through turning off, the switch has nothing to do.
+
+</details>
 
 <details>
 <summary><b>How the virtual child lock works</b></summary>

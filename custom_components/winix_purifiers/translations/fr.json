@@ -64,6 +64,9 @@
       "virtual_child_lock": {
         "name": "Sécurité enfant virtuelle"
       },
+      "persistent_child_lock": {
+        "name": "Sécurité enfant persistante"
+      },
       "pollution_lamp": {
         "name": "Voyant de pollution"
       },

@@ -31,6 +31,7 @@ async def async_setup_entry(
             entities.append(WinixPlasmawaveSwitch(coordinator))
         if caps.has_child_lock:
             entities.append(WinixChildLockSwitch(coordinator))
+            entities.append(WinixPersistentChildLockSwitch(coordinator))
         # Only where the purifier has no child lock of its own: that one stops the press.
         if coordinator.offers_virtual_child_lock:
             entities.append(WinixVirtualChildLockSwitch(coordinator))
@@ -97,13 +98,37 @@ class WinixChildLockSwitch(WinixEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         LOGGER.debug("switch:child_lock:turn_on()")
-        self.require_on("child lock")
         await self.coordinator.async_want({"child_lock": "1"})
 
     async def async_turn_off(self, **kwargs) -> None:
         LOGGER.debug("switch:child_lock:turn_off()")
-        self.require_on("child lock")
         await self.coordinator.async_want({"child_lock": "0"})
+
+
+class WinixPersistentChildLockSwitch(WinixEntity, SwitchEntity):
+    """Locks the purifier again when it drops its child lock by powering off."""
+
+    _attr_translation_key = "persistent_child_lock"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
+        super().__init__(coordinator)
+        mac = self.device_data.info.mac.lower()
+        self._attr_unique_id = f"{DOMAIN}_{mac}_persistent_child_lock"
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.persistent_lock.is_on()
+
+    async def async_turn_on(self, **kwargs) -> None:
+        LOGGER.debug("switch:persistent_child_lock:turn_on()")
+        self.coordinator.persistent_lock.turn_on()
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        LOGGER.debug("switch:persistent_child_lock:turn_off()")
+        self.coordinator.persistent_lock.turn_off()
+        self.async_write_ha_state()
 
 
 class WinixVirtualChildLockSwitch(WinixEntity, SwitchEntity):

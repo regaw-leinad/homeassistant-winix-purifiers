@@ -6,6 +6,9 @@
       },
       "virtual_child_lock": {
         "default": "mdi:lock-reset"
+      },
+      "persistent_child_lock": {
+        "default": "mdi:lock-clock"
       }
     },
     "event": {
