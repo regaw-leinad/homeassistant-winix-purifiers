@@ -131,6 +131,29 @@ def test_an_unlock_on_the_running_purifier_is_kept() -> None:
     assert purifier.locks == 0
 
 
+def test_an_unlock_while_the_purifier_is_off_is_kept() -> None:
+    purifier = Purifier(OFF_LOCKED)
+    lock = turned_on(purifier)
+
+    report(lock, purifier, OFF_UNLOCKED)
+    report(lock, purifier, RUNNING_UNLOCKED)
+
+    assert purifier.locks == 0
+
+
+def test_a_lock_turned_on_and_straight_back_off_while_off_is_kept() -> None:
+    purifier = Purifier(OFF_UNLOCKED)
+    lock = turned_on(purifier)
+
+    lock.asked({"child_lock": "1"})
+    report(lock, purifier, OFF_LOCKED)
+    lock.asked({"child_lock": "0"})
+    report(lock, purifier, OFF_UNLOCKED)
+    report(lock, purifier, RUNNING_UNLOCKED)
+
+    assert purifier.locks == 0
+
+
 def test_an_unlock_asked_for_is_kept() -> None:
     purifier = Purifier(RUNNING_LOCKED)
     lock = turned_on(purifier)

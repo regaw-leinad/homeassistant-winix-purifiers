@@ -6,8 +6,6 @@ import logging
 from collections.abc import Mapping
 from typing import Any, Protocol
 
-from .api import Power
-
 _LOGGER = logging.getLogger(__name__)
 
 LOCKED = "1"
@@ -57,8 +55,9 @@ class PersistentChildLock:
         self._purifier = purifier
         self._store = store
         self._state = store.load()
-        # Running and locked at the last report. An unlock only counts as meant from there.
-        self._was_running_locked = False
+        # Power and lock at the last report. A lock that goes off while the power stays as it
+        # was is an unlock someone meant.
+        self._last: tuple[Any, bool] | None = None
         # The power state the lock was last put back in, so a purifier that won't take it
         # is asked once per power change.
         self._tried: Any = None
@@ -85,10 +84,9 @@ class PersistentChildLock:
 
     def reported(self) -> None:
         current = self._purifier.current()
-        was_running_locked = self._was_running_locked
-        running = current is not None and current.get("power") == Power.ON
+        last = self._last
         locked = current is not None and current.get("child_lock") == LOCKED
-        self._was_running_locked = running and locked
+        self._last = (current.get("power"), locked) if current is not None else None
         if self._state is None or current is None:
             return
 
@@ -96,7 +94,7 @@ class PersistentChildLock:
             self._tried = None
             self._remember(True)
             return
-        if running and was_running_locked:
+        if last == (current.get("power"), True):
             self._remember(False)
             return
         self._put_back()
