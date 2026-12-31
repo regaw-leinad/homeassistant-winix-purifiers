@@ -280,7 +280,8 @@ def drift(held: Mapping[str, Any], current: Mapping[str, Any]) -> dict[str, Any]
 
     # The purifier picks its own speed in auto.
     manual = held.get("mode") == Mode.MANUAL
-    wanted = {name: value for name, value in held.items() if manual or name != "airflow"}
+    left_to_purifier = _decides(held) if manual else ("airflow",)
+    wanted = {name: value for name, value in held.items() if name not in left_to_purifier}
     if current.get("power") != held.get("power"):
         # An off purifier reports its mode and PlasmaWave as something else. They are checked
         # again once it is on.

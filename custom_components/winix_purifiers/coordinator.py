@@ -13,12 +13,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .api import (
-    Airflow,
     DeviceStatus,
-    Mode,
     ModelCapabilities,
-    Plasmawave,
-    Power,
     RateLimitError,
     UpstreamUnavailableError,
     WinixApiError,
@@ -30,6 +26,7 @@ from .const import DOMAIN
 from .control_loop import ControlLoop, ControlSettings, NotAppliedError
 from .persistent_child_lock import LOCKED, LockedPurifier, PersistentLock
 from .settings_hold import HeldPurifier, Hold
+from .side_effects import SideEffects
 from .status import StatusReport, StatusSource
 from .update_mode import UpdateMode
 
@@ -94,6 +91,7 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         self._source = source
         self.updates = updates
         self._reported = replace(device_data.status)
+        self._side_effects = SideEffects()
         self._controls = ControlLoop(self, self, CONTROL_SETTINGS)
         entry.async_on_unload(self._controls.stop)
         # Set before the first report so entities can be built even if none arrives.
@@ -135,6 +133,8 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
             data.has_received_data = True
             if not data.capabilities.available_attributes:
                 data.capabilities.available_attributes = set(report.attributes)
+        if data.has_received_data:
+            self._side_effects.seen(vars(self._reported))
 
         self.changed()
         self._controls.reported(fields)
@@ -190,8 +190,10 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         await _SENDERS[control](self.data.client, value)
 
     def assume(self, control: str, value: Any) -> None:
-        for name, assumed in {control: value, **_side_effects(control, value)}.items():
+        effects = self._side_effects.of(control, value, vars(self._reported))
+        for name, assumed in {control: value, **effects}.items():
             setattr(self._reported, name, assumed)
+        self._side_effects.seen(vars(self._reported))
 
     @callback
     def changed(self) -> None:
@@ -246,19 +248,6 @@ class _LockedPurifier:
     current: Callable[[], Mapping[str, Any] | None]
     busy: Callable[[], bool]
     lock: Callable[[], None]
-
-
-# What a purifier changes on its own after a command, observed from device testing.
-def _side_effects(control: str, value: Any) -> dict[str, Any]:
-    if control == "power":
-        if value == Power.OFF:
-            return {"mode": Mode.AUTO, "plasmawave": Plasmawave.OFF}
-        return {"plasmawave": Plasmawave.ON}
-    if control == "mode" and value == Mode.AUTO:
-        return {"airflow": Airflow.LOW}
-    if control == "airflow" and value == Airflow.SLEEP:
-        return {"plasmawave": Plasmawave.OFF}
-    return {}
 
 
 def _command_error(name: str, err: WinixApiError) -> str:

@@ -47,6 +47,7 @@ class FakeDevice:
     answers_live: bool = True
     # A C710 reports its child lock off with the power, and takes it again while off.
     clears_child_lock_when_off: bool = False
+    awake_plasmawave: str = "1"
     # How many more commands per attribute Winix accepts but the purifier does not apply.
     drops: dict[str, int] = field(default_factory=dict)
     failures: dict[str, list[Failure]] = field(default_factory=dict)
@@ -114,6 +115,7 @@ class FakeWinix:
         if dropped:
             device.drops[match["attr"]] -= 1
         if device.connected and not dropped:
+            _sleep_or_wake(device, match["attr"], match["value"])
             device.attributes[match["attr"]] = match["value"]
             # Real devices drop out of Auto when airflow is written directly.
             if match["attr"] == "A04" and device.attributes.get("A03") == "01":
@@ -130,6 +132,22 @@ class FakeWinix:
     def publish_status(self, device: FakeDevice) -> None:
         if self.live and device.answers_live:
             self.live.status(device.device_id, device.attributes)
+
+
+def _sleep_or_wake(device: FakeDevice, attribute: str, value: str) -> None:
+    """A C545 turns PlasmaWave off for sleep speed and back to what it was when it leaves."""
+    attributes = device.attributes
+    if "A07" not in attributes:
+        return
+    sleeping = attributes.get("A04") == "06"
+    if attribute == "A04" and value == "06" and not sleeping:
+        device.awake_plasmawave = attributes["A07"]
+        attributes["A07"] = "0"
+    elif sleeping and attribute == "A03" and value == "01":
+        attributes["A04"] = "01"
+        attributes["A07"] = device.awake_plasmawave
+    elif sleeping and attribute == "A04" and value != "06":
+        attributes["A07"] = device.awake_plasmawave
 
 
 def _route(path: str) -> tuple[str, re.Match[str]]:
