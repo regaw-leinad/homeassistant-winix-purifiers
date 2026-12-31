@@ -756,6 +756,18 @@ def test_turning_off_and_on_ends_a_rest(held: FakePurifier) -> None:
             {"mode": Mode.AUTO},
             id="sleep pressed in auto",
         ),
+        pytest.param(
+            {**MANUAL, "airflow": Airflow.SLEEP},
+            OFF,
+            {"power": Power.ON, "mode": Mode.MANUAL, "airflow": Airflow.SLEEP},
+            id="turned off while kept in sleep",
+        ),
+        pytest.param(
+            {**MANUAL, "airflow": Airflow.SLEEP},
+            {**MANUAL, "airflow": Airflow.LOW, "plasmawave": Plasmawave.OFF},
+            {"airflow": Airflow.SLEEP},
+            id="speed pressed while kept in sleep",
+        ),
         pytest.param({}, AUTO, {}, id="nothing kept"),
     ],
 )

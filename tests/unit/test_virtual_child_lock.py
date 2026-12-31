@@ -78,6 +78,12 @@ async def set_percentage(hass: HomeAssistant, percentage: int) -> None:
     )
 
 
+async def set_preset(hass: HomeAssistant, preset: str) -> None:
+    await hass.services.async_call(
+        "fan", "set_preset_mode", {ATTR_ENTITY_ID: fan(hass), "preset_mode": preset}, blocking=True
+    )
+
+
 async def wait(hass: HomeAssistant, freezer: FrozenDateTimeFactory, seconds: float) -> None:
     freezer.tick(timedelta(seconds=seconds))
     async_fire_time_changed(hass)
@@ -421,6 +427,59 @@ async def test_a_press_seen_by_polling_is_put_back(
     await wait(hass, freezer, QUIET)
 
     assert fake_winix.writes == [(DEVICE, "A07", "1")]
+
+
+async def test_sleep_then_auto_between_two_polls_leaves_plasmawave_on(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_integration(hass, config_entry)
+    await turn_lock(hass, True)
+
+    await set_preset(hass, "Sleep")
+    await set_preset(hass, "Auto")
+    await wait(hass, freezer, QUIET)
+    await wait(hass, freezer, POLL)
+    await wait(hass, freezer, QUIET)
+
+    assert (DEVICE, "A07", "0") not in fake_winix.writes
+    assert attributes(fake_winix) == ATTRIBUTES
+
+
+async def test_sleep_then_a_speed_between_two_polls_leaves_plasmawave_on(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_winix: FakeWinix,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_integration(hass, config_entry)
+    await turn_lock(hass, True)
+
+    await set_preset(hass, "Sleep")
+    await set_percentage(hass, 50)
+    await wait(hass, freezer, QUIET)
+    await wait(hass, freezer, POLL)
+    await wait(hass, freezer, QUIET)
+
+    assert (DEVICE, "A07", "0") not in fake_winix.writes
+    assert attributes(fake_winix)["A07"] == "1"
+
+
+@pytest.mark.usefixtures("locked")
+async def test_a_purifier_kept_in_sleep_is_put_back_to_sleep_without_plasmawave(
+    hass: HomeAssistant, fake_winix: FakeWinix, freezer: FrozenDateTimeFactory
+) -> None:
+    await set_preset(hass, "Sleep")
+    await wait(hass, freezer, QUIET * 2)
+    fake_winix.writes.clear()
+
+    await press(hass, fake_winix, A02="0", A03="01")
+    await wait(hass, freezer, QUIET)
+
+    assert fake_winix.writes == [(DEVICE, "A02", "1"), (DEVICE, "A03", "02")]
+    assert attributes(fake_winix)["A07"] == "0"
 
 
 @pytest.mark.usefixtures("locked")
