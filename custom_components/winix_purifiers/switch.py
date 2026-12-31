@@ -38,6 +38,8 @@ async def async_setup_entry(
         if caps.has_child_lock or _is_disabled(hass, _virtual_child_lock_id(coordinator)):
             # Without its switch there would be no way to turn it off.
             coordinator.hold.turn_off()
+        if not caps.has_child_lock or _is_disabled(hass, _persistent_child_lock_id(coordinator)):
+            coordinator.persistent_lock.turn_off()
         if caps.has_pollution_lamp:
             entities.append(WinixPollutionLampSwitch(coordinator))
         if caps.has_uv:
@@ -48,6 +50,10 @@ async def async_setup_entry(
 
 def _virtual_child_lock_id(coordinator: WinixDeviceCoordinator) -> str:
     return f"{DOMAIN}_{coordinator.data.info.mac.lower()}_virtual_child_lock"
+
+
+def _persistent_child_lock_id(coordinator: WinixDeviceCoordinator) -> str:
+    return f"{DOMAIN}_{coordinator.data.info.mac.lower()}_persistent_child_lock"
 
 
 def _is_disabled(hass: HomeAssistant, unique_id: str) -> bool:
@@ -113,8 +119,7 @@ class WinixPersistentChildLockSwitch(WinixEntity, SwitchEntity):
 
     def __init__(self, coordinator: WinixDeviceCoordinator) -> None:
         super().__init__(coordinator)
-        mac = self.device_data.info.mac.lower()
-        self._attr_unique_id = f"{DOMAIN}_{mac}_persistent_child_lock"
+        self._attr_unique_id = _persistent_child_lock_id(coordinator)
 
     @property
     def is_on(self) -> bool:
