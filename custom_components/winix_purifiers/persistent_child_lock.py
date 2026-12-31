@@ -26,8 +26,8 @@ class PersistentLock(Protocol):
         """Call for every report, after applying it, and when the purifier can't be reached."""
         ...
 
-    def settled(self) -> None:
-        """Call when everything asked of the purifier has been sent or given up on."""
+    def settled(self, failed: bool) -> None:
+        """Call when everything asked has been sent or given up on, saying if a send failed."""
         ...
 
 
@@ -77,6 +77,9 @@ class PersistentChildLock:
         self._store.save(None)
 
     def asked(self, changes: Mapping[str, Any]) -> None:
+        power = (self._purifier.current() or {}).get("power")
+        if "power" in changes and changes["power"] != power:
+            self._last = None
         if self._state is None or "child_lock" not in changes:
             return
         self._tried = None
@@ -99,7 +102,10 @@ class PersistentChildLock:
             return
         self._put_back()
 
-    def settled(self) -> None:
+    def settled(self, failed: bool) -> None:
+        if failed:
+            self._tried = None
+            return
         self._put_back()
 
     def _put_back(self) -> None:

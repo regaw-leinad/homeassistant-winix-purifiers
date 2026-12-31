@@ -203,9 +203,9 @@ class WinixDeviceCoordinator(DataUpdateCoordinator[WinixDeviceData]):
         self._source.refresh(self.device_id)
 
     @callback
-    def settled(self, refused: Sequence[str]) -> None:
+    def settled(self, refused: Sequence[str], failed: bool) -> None:
         self.hold.settled(refused)
-        self.persistent_lock.settled()
+        self.persistent_lock.settled(failed)
 
     # For the hold and the persistent child lock
 

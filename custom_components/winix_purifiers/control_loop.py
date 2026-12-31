@@ -43,7 +43,7 @@ class ControlListener(Protocol):
         """Commands went out. Ask the purifier for a fresh reading."""
         ...
 
-    def settled(self, refused: Sequence[str]) -> None:
+    def settled(self, refused: Sequence[str], failed: bool) -> None:
         """Everything asked for has been sent or given up on.
 
         Refused are the controls the purifier kept its own value for.
@@ -93,6 +93,7 @@ class ControlLoop:
         self._attempts: dict[str, int] = {}
         self._unconfirmed: dict[str, Any] = {}
         self._refused: list[str] = []
+        self._failed = False
         self._requests: list[_Request] = []
         self._task: asyncio.Task[None] | None = None
         self._wait: _Wait | None = None
@@ -157,8 +158,9 @@ class ControlLoop:
             self._finish(lambda request: True, error)
             self._listener.changed()
             refused, self._refused = self._refused, []
+            failed, self._failed = self._failed, False
             if not isinstance(error, asyncio.CancelledError):
-                self._listener.settled(refused)
+                self._listener.settled(refused, failed)
 
     async def _writes_stop(self) -> None:
         loop = asyncio.get_running_loop()
@@ -209,6 +211,7 @@ class ControlLoop:
                 self._unconfirmed[control] = value
         except Exception as err:  # noqa: BLE001 - handed to whoever asked
             self._wait = None
+            self._failed = True
             self._target = {}
             self._assume_unconfirmed()
             self._finish(lambda request: True, err)

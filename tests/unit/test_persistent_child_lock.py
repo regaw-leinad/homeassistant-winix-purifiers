@@ -226,8 +226,45 @@ def test_waits_for_commands_on_their_way() -> None:
     assert purifier.locks == 0
 
     purifier.is_busy = False
-    lock.settled()
+    lock.settled(failed=False)
     assert purifier.locks == 1
+
+
+def test_asks_again_at_the_next_report_when_the_lock_command_could_not_be_sent() -> None:
+    purifier = Purifier(RUNNING_LOCKED)
+    lock = turned_on(purifier)
+    report(lock, purifier, OFF_UNLOCKED)
+
+    lock.settled(failed=True)
+    assert purifier.locks == 1
+
+    report(lock, purifier, OFF_UNLOCKED)
+    assert purifier.locks == 2
+
+
+def test_locks_again_when_it_was_turned_off_and_on_between_two_reports() -> None:
+    purifier = Purifier(RUNNING_LOCKED)
+    store = Store()
+    lock = turned_on(purifier, store)
+
+    lock.asked({"power": "0"})
+    lock.asked({"power": "1"})
+    report(lock, purifier, RUNNING_UNLOCKED)
+
+    assert purifier.locks == 1
+    assert store.state == {"locked": True}
+
+
+def test_keeps_an_unlock_on_the_purifier_after_it_was_asked_for_the_power_it_has() -> None:
+    purifier = Purifier(RUNNING_LOCKED)
+    store = Store()
+    lock = turned_on(purifier, store)
+
+    lock.asked({"power": "1"})
+    report(lock, purifier, RUNNING_UNLOCKED)
+
+    assert purifier.locks == 0
+    assert store.state == {"locked": False}
 
 
 def test_locks_again_when_the_purifier_comes_back_unlocked() -> None:
@@ -245,7 +282,7 @@ def test_does_nothing_while_the_purifier_cannot_be_reached() -> None:
     lock = turned_on(purifier)
 
     report(lock, purifier, None)
-    lock.settled()
+    lock.settled(failed=False)
 
     assert purifier.locks == 0
 
