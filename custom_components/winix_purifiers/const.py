@@ -20,6 +20,8 @@ DEFAULT_SCAN_INTERVAL = 90  # seconds
 MIN_SCAN_INTERVAL = 90  # seconds
 
 DEVICE_REFRESH_INTERVAL = timedelta(hours=1)
+# The least time between refreshes asked for by something seen on the live connection.
+DEVICE_REFRESH_COOLDOWN = timedelta(minutes=5)
 
 SEPARATE_ACCOUNT_GUIDE_URL = (
     "https://github.com/regaw-leinad/homeassistant-winix-purifiers"

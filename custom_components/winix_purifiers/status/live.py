@@ -30,6 +30,18 @@ class EventStream(Protocol):
     async def close(self) -> None: ...
 
 
+class PurifierSightings(Protocol):
+    """Told what the connection shows about which purifiers are on the account."""
+
+    def unknown(self, device_id: str) -> None:
+        """A report came from a purifier that is not watched."""
+        ...
+
+    def unregistered(self, device_id: str) -> None:
+        """Winix answered that a watched purifier is not registered."""
+        ...
+
+
 class LiveStatusSource:
     name = "live"
 
@@ -39,11 +51,13 @@ class LiveStatusSource:
         entry: ConfigEntry,
         stream: EventStream,
         settings: LiveSettings,
+        sightings: PurifierSightings,
     ) -> None:
         self._hass = hass
         self._entry = entry
         self._stream = stream
         self._settings = settings
+        self._sightings = sightings
         self._devices: dict[str, LiveDevice] = {}
         self._on_available: AvailabilityCallback = lambda available: None
         self._available: bool | None = None
@@ -74,7 +88,14 @@ class LiveStatusSource:
         if previous := self._devices.get(device.device_id):
             previous.pause()
 
-        live = LiveDevice(self._hass, self._entry, device, self._settings, self._on_missed_reply)
+        live = LiveDevice(
+            self._hass,
+            self._entry,
+            device,
+            self._settings,
+            self._on_missed_reply,
+            lambda: self._sightings.unregistered(device.device_id),
+        )
         self._devices[device.device_id] = live
         if not self._connected:
             return
@@ -105,8 +126,13 @@ class LiveStatusSource:
         await asyncio.gather(*(device.resume() for device in self._devices.values()))
 
     def _on_event(self, event: WinixEvent) -> None:
+        if not self._running:
+            return
         device = self._devices.get(event.device_id)
-        if not device or not self._running:
+        if not device:
+            # A purifier paired or shared since the list was read reports like any other.
+            if isinstance(event, WinixAttributesEvent):
+                self._sightings.unknown(event.device_id)
             return
 
         if isinstance(event, WinixAttributesEvent):
